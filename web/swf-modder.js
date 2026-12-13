@@ -1,0 +1,422 @@
+/**
+ * Client-side SWF Binary Modder (no backend required).
+ * Uses native browser DecompressionStream / CompressionStream ('deflate' = zlib).
+ */
+window.SwfModder = (() => {
+  const te = new TextEncoder();
+  const td = new TextDecoder('utf-8');
+
+  async function streamTransform(bytes, stream) {
+    const writer = stream.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const reader = stream.readable.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.length;
+    }
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.length; }
+    return out;
+  }
+
+  async function inflateSwf(swfBytes) {
+    const sig = String.fromCharCode(swfBytes[0], swfBytes[1], swfBytes[2]);
+    const ver = swfBytes[3];
+    const body = swfBytes.slice(8);
+    const data = sig === 'CWS' ? await streamTransform(body, new DecompressionStream('deflate')) : body;
+    return { ver, data };
+  }
+
+  async function deflateSwf(ver, data) {
+    const compressed = await streamTransform(data, new CompressionStream('deflate'));
+    const out = new Uint8Array(8 + compressed.length);
+    out[0] = 67; out[1] = 87; out[2] = 83; // 'CWS'
+    out[3] = ver;
+    const dv = new DataView(out.buffer);
+    dv.setUint32(4, data.length + 8, true);
+    out.set(compressed, 8);
+    return out;
+  }
+
+  function concatU8(arrays) {
+    let total = 0;
+    for (const a of arrays) total += a.length;
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const a of arrays) { out.set(a, off); off += a.length; }
+    return out;
+  }
+
+  function encodeU30(n) {
+    const out = [];
+    do {
+      let b = n & 0x7f;
+      n >>>= 7;
+      if (n) b |= 0x80;
+      out.push(b);
+    } while (n);
+    return new Uint8Array(out);
+  }
+
+  function indexOfBytes(hay, needle, from = 0) {
+    outer: for (let i = from; i <= hay.length - needle.length; i++) {
+      for (let j = 0; j < needle.length; j++) {
+        if (hay[i + j] !== needle[j]) continue outer;
+      }
+      return i;
+    }
+    return -1;
+  }
+
+  async function readAbcContext(swfBytes) {
+    const { ver, data } = await inflateSwf(swfBytes);
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const nbits = data[0] >> 3;
+    let pos = Math.ceil((5 + nbits * 4) / 8) + 4;
+    let tagStart = -1, hdrSize = 2, abcStart = -1, abcLen = -1;
+    while (pos < data.length) {
+      tagStart = pos;
+      const th = dv.getUint16(pos, true);
+      const code = th >> 6;
+      let tlen = th & 0x3F;
+      hdrSize = 2;
+      if (tlen === 0x3F) { tlen = dv.getUint32(pos + 2, true); hdrSize = 6; }
+      if (code === 82) { abcStart = pos + hdrSize; abcLen = tlen; break; }
+      pos += hdrSize + tlen;
+      if (code === 0) break;
+    }
+    const abc = data.subarray(abcStart, abcStart + abcLen);
+    let p = 4; while (abc[p++] !== 0); p += 4;
+    const u30 = () => {
+      let r = 0, s = 0, b;
+      do { b = abc[p++]; r |= (b & 0x7f) << s; s += 7; } while (b & 0x80);
+      return r >>> 0;
+    };
+    for (let k = 0; k < 2; k++) { const c = u30(); for (let i = 1; i < c; i++) u30(); }
+    const dc = u30(); if (dc > 1) p += (dc - 1) * 8;
+    const strPoolStart = p;
+    const sc = u30();
+    const strs = [''];
+    for (let i = 1; i < sc; i++) {
+      const l = u30();
+      strs.push(td.decode(abc.subarray(p, p + l)));
+      p += l;
+    }
+    const strPoolEnd = p;
+    return { ver, data, tagStart, abcStart, abcLen, abc, strPoolStart, strPoolEnd, strs };
+  }
+
+  async function writeSwfWithAbc(ctx, newAbc) {
+    const newTagHdr = new Uint8Array(6);
+    const dv = new DataView(newTagHdr.buffer);
+    dv.setUint16(0, (82 << 6) | 0x3F, true);
+    dv.setUint32(2, newAbc.length, true);
+    const newData = concatU8([
+      ctx.data.subarray(0, ctx.tagStart),
+      newTagHdr,
+      newAbc,
+      ctx.data.subarray(ctx.abcStart + ctx.abcLen)
+    ]);
+    return deflateSwf(ctx.ver, newData);
+  }
+
+  function parseTeamsFromCtx(ctx) {
+    const { abc, strs } = ctx;
+    const patterns = new Set(['sleeves', 'halves', 'plain', 'stripe', 'hoops']);
+    const teams = [];
+    let q = 226000;
+    while (q < 228500 && teams.length < 20) {
+      if (abc[q] === 0x24 && abc[q + 2] === 0x2c) {
+        const skillOff = q + 1;
+        const skill = abc[skillOff];
+        let k = q + 2;
+        const strIdxOffs = [];
+        const vals = [];
+        let ok = true;
+        for (let i = 0; i < 10; i++) {
+          if (abc[k] !== 0x2c) { ok = false; break; }
+          k++;
+          const idxOff = k;
+          let r = 0, s = 0, b, len = 0;
+          do { b = abc[k++]; len++; r |= (b & 0x7f) << s; s += 7; } while (b & 0x80);
+          const idx = r >>> 0;
+          if (i === 0 && !patterns.has(strs[idx])) { ok = false; break; }
+          strIdxOffs.push({ off: idxOff, len, idx });
+          vals.push(strs[idx]);
+        }
+        if (ok) {
+          teams.push({
+            index: teams.length, skillOff, skill, strIdxOffs,
+            pattern: vals[0], name: vals[1],
+            c1: vals[2], c2: vals[3], c3: vals[4], c4: vals[5], c5: vals[6], c6: vals[7], c7: vals[8],
+            chant: vals[9]
+          });
+          q = k;
+          continue;
+        }
+      }
+      q++;
+    }
+    return teams;
+  }
+
+  async function getTeams(swfBytes) {
+    const ctx = await readAbcContext(swfBytes);
+    return parseTeamsFromCtx(ctx).map(({ index, name, skill, pattern, c1, c2, chant }) => ({
+      index, name, skill, pattern, c1, c2, chant
+    }));
+  }
+
+  async function saveTeamEdit(swfBytes, body) {
+    const ctx = await readAbcContext(swfBytes);
+    const teams = parseTeamsFromCtx(ctx);
+    const t = teams[body.index];
+    if (!t) throw new Error('Invalid team index');
+
+    const abc = new Uint8Array(ctx.abc);
+    if (typeof body.skill === 'number') {
+      abc[t.skillOff] = Math.max(1, Math.min(10, body.skill | 0));
+    }
+
+    const setExistingStr = (slotIdx, strVal) => {
+      const info = t.strIdxOffs[slotIdx];
+      const found = ctx.strs.indexOf(strVal);
+      if (found >= 128 && found < 16384 && info.len === 2) {
+        const enc = encodeU30(found);
+        abc[info.off] = enc[0];
+        abc[info.off + 1] = enc[1];
+      }
+    };
+
+    if (body.pattern) setExistingStr(0, body.pattern);
+    if (body.c1) { setExistingStr(2, body.c1); setExistingStr(5, body.c1); setExistingStr(6, body.c1); }
+    if (body.c2) { setExistingStr(3, body.c2); setExistingStr(4, body.c2); setExistingStr(7, body.c2); setExistingStr(8, body.c2); }
+
+    const newStrs = ctx.strs.slice();
+    if (body.name && body.name.trim()) newStrs[t.strIdxOffs[1].idx] = body.name.trim();
+    if (body.chant && body.chant.trim()) newStrs[t.strIdxOffs[9].idx] = body.chant.trim();
+
+    const poolChunks = [encodeU30(newStrs.length)];
+    for (let i = 1; i < newStrs.length; i++) {
+      const b = te.encode(newStrs[i]);
+      poolChunks.push(encodeU30(b.length), b);
+    }
+    const newPool = concatU8(poolChunks);
+    const newAbc = concatU8([abc.subarray(0, ctx.strPoolStart), newPool, abc.subarray(ctx.strPoolEnd)]);
+    return writeSwfWithAbc(ctx, newAbc);
+  }
+
+  async function getMods(swfBytes) {
+    const ctx = await readAbcContext(swfBytes);
+    const tOff = indexOfBytes(ctx.abc, new Uint8Array([0x5e, 0xf6, 0x09, 0x24]));
+    const matchTime = tOff !== -1 ? ctx.abc[tOff + 4] : 60;
+    const aOff = indexOfBytes(ctx.abc, new Uint8Array([0x60, 0xb2, 0x09, 0x24]));
+    const botFrozen = aOff !== -1 ? ctx.abc[aOff + 4] === 0 : false;
+    return { matchTime, botFrozen };
+  }
+
+  async function saveMods(swfBytes, body) {
+    const ctx = await readAbcContext(swfBytes);
+    const abc = new Uint8Array(ctx.abc);
+    if (typeof body.matchTime === 'number') {
+      const tOff = indexOfBytes(abc, new Uint8Array([0x5e, 0xf6, 0x09, 0x24]));
+      if (tOff !== -1 && abc[tOff + 5] === 0x68 && abc[tOff + 6] === 0xf6 && abc[tOff + 7] === 0x09) {
+        abc[tOff + 4] = Math.max(1, Math.min(255, body.matchTime | 0));
+      }
+    }
+    if (typeof body.botFrozen === 'boolean') {
+      const aOff = indexOfBytes(abc, new Uint8Array([0x60, 0xb2, 0x09, 0x24]));
+      if (aOff !== -1) {
+        abc[aOff + 4] = body.botFrozen ? 0x00 : 0x0a;
+        const aOff2 = indexOfBytes(abc, new Uint8Array([0x60, 0xb2, 0x09, 0x24]), aOff + 5);
+        if (aOff2 !== -1) abc[aOff2 + 4] = body.botFrozen ? 0x00 : 0x0a;
+      }
+    }
+    return writeSwfWithAbc(ctx, abc);
+  }
+
+  const LANG_PACKS = {
+    en: [
+      'Choose Team', 'You are playing as..', 'Goal to ', ' win !', 'Its a DRAW !',
+      'Not enough cash !', '** Limit Reached **', 'Small Goal', 'Big Goal',
+      'Super Speed', 'Slow Speed', 'Super Jump', 'Low Jump', 'Freeze', 'Bombs',
+      'Big Ball', 'Bouncy Ball', 'Small Ball', 'Dead Ball',
+      'First to score wins!', 'First to score SEVEN wins !', 'Enter Name',
+      '** CLASSIC PLAYERS UNLOCKED **', 'World Cup Stars Unlocked in 2 Player !'
+    ],
+    'vi-ascii': [
+      'Chon Doi', 'Ban dang choi doi..', 'Vaooo! ', ' thang !', 'Hoa roi !',
+      'Khong du tien !', '** Dat Gioi Han **', 'Khung Thanh Nho', 'Khung Thanh To',
+      'Sieu Toc Do', 'Cham Lai', 'Sieu Nhay', 'Nhay Thap', 'Dong Bang', 'Bom No',
+      'Bong To', 'Bong Nay', 'Bong Nho', 'Bong Xit',
+      'Ai ghi ban truoc thang!', 'Ai ghi 7 ban truoc thang!', 'Nhap Ten',
+      '** DA MO KHOA HUYEN THOAI **', 'Da mo khoa World Cup Stars o che do 2 Nguoi!'
+    ]
+  };
+
+  async function applyLanguage(swfBytes, lang) {
+    const swfLang = lang === 'vi' ? 'vi-ascii' : lang;
+    const target = LANG_PACKS[swfLang];
+    if (!target) throw new Error('Unsupported language: ' + lang);
+    const ctx = await readAbcContext(swfBytes);
+    const newStrs = ctx.strs.slice();
+    const allPacks = Object.values(LANG_PACKS);
+    for (let i = 0; i < newStrs.length; i++) {
+      for (const pack of allPacks) {
+        const idx = pack.indexOf(newStrs[i]);
+        if (idx !== -1) { newStrs[i] = target[idx]; break; }
+      }
+    }
+    const poolChunks = [encodeU30(newStrs.length)];
+    for (let i = 1; i < newStrs.length; i++) {
+      const b = te.encode(newStrs[i]);
+      poolChunks.push(encodeU30(b.length), b);
+    }
+    const newPool = concatU8(poolChunks);
+    const newAbc = concatU8([ctx.abc.subarray(0, ctx.strPoolStart), newPool, ctx.abc.subarray(ctx.strPoolEnd)]);
+    return writeSwfWithAbc(ctx, newAbc);
+  }
+
+  function createBitWriter() {
+    const bytes = []; let cur = 0, bits = 0;
+    return {
+      writeBits(val, count) {
+        for (let i = count - 1; i >= 0; i--) {
+          cur = (cur << 1) | ((val >>> i) & 1);
+          bits++;
+          if (bits === 8) { bytes.push(cur); cur = 0; bits = 0; }
+        }
+      },
+      writeSBits(val, count) { this.writeBits(val < 0 ? (1 << count) + val : val, count); },
+      toBuffer() { if (bits > 0) bytes.push(cur << (8 - bits)); return new Uint8Array(bytes); }
+    };
+  }
+
+  function buildRectBuf(xmin, xmax, ymin, ymax) {
+    const maxAbs = Math.max(Math.abs(xmin), Math.abs(xmax), Math.abs(ymin), Math.abs(ymax));
+    const nbits = Math.max(1, maxAbs === 0 ? 1 : Math.floor(Math.log2(maxAbs)) + 2);
+    const bw = createBitWriter();
+    bw.writeBits(nbits, 5); bw.writeSBits(xmin, nbits); bw.writeSBits(xmax, nbits);
+    bw.writeSBits(ymin, nbits); bw.writeSBits(ymax, nbits);
+    return bw.toBuffer();
+  }
+
+  function buildBitmapShapeTag(shapeId, bmpId) {
+    const scale = Math.round((1000 / 64) * 65536);
+    const matBw = createBitWriter();
+    matBw.writeBits(1, 1); matBw.writeBits(22, 5); matBw.writeSBits(scale, 22); matBw.writeSBits(scale, 22);
+    matBw.writeBits(0, 1); matBw.writeBits(11, 5); matBw.writeSBits(-500, 11); matBw.writeSBits(-500, 11);
+    const matBuf = matBw.toBuffer();
+
+    const shapeBw = createBitWriter();
+    shapeBw.writeBits(1, 4); shapeBw.writeBits(0, 4);
+    shapeBw.writeBits(0, 1); shapeBw.writeBits(0, 1); shapeBw.writeBits(0, 1);
+    shapeBw.writeBits(1, 1); shapeBw.writeBits(0, 1); shapeBw.writeBits(1, 1);
+    shapeBw.writeBits(11, 5); shapeBw.writeSBits(-500, 11); shapeBw.writeSBits(-500, 11);
+    shapeBw.writeBits(1, 1);
+    for (const [vert, delta] of [[0, 1000], [1, 1000], [0, -1000], [1, -1000]]) {
+      shapeBw.writeBits(1, 1); shapeBw.writeBits(1, 1); shapeBw.writeBits(10, 4);
+      shapeBw.writeBits(0, 1); shapeBw.writeBits(vert, 1); shapeBw.writeSBits(delta, 12);
+    }
+    shapeBw.writeBits(0, 6);
+    const shapeRecs = shapeBw.toBuffer();
+
+    const idBuf = new Uint8Array(2);
+    new DataView(idBuf.buffer).setUint16(0, shapeId, true);
+    const fillHdr = new Uint8Array(4);
+    fillHdr[0] = 1; fillHdr[1] = 0x41;
+    new DataView(fillHdr.buffer).setUint16(2, bmpId, true);
+    return concatU8([idBuf, buildRectBuf(-500, 500, -500, 500), fillHdr, matBuf, new Uint8Array([0]), shapeRecs]);
+  }
+
+  function makeSwfTag(code, body) {
+    if (body.length >= 0x3F) {
+      const h = new Uint8Array(6);
+      const dv = new DataView(h.buffer);
+      dv.setUint16(0, (code << 6) | 0x3F, true);
+      dv.setUint32(2, body.length, true);
+      return concatU8([h, body]);
+    }
+    const h = new Uint8Array(2);
+    new DataView(h.buffer).setUint16(0, (code << 6) | body.length, true);
+    return concatU8([h, body]);
+  }
+
+  async function replaceTeamHead(swfBytes, teamIndex, jpegDataUrl) {
+    const b64 = jpegDataUrl.replace(/^data:image\/\w+;base64,/, '');
+    const bin = atob(b64);
+    const jpegBuf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) jpegBuf[i] = bin.charCodeAt(i);
+
+    const { ver, data } = await inflateSwf(swfBytes);
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const nbits = data[0] >> 3;
+    const hdrEnd = Math.ceil((5 + nbits * 4) / 8) + 4;
+
+    let maxId = 604;
+    let pos = hdrEnd;
+    while (pos < data.length) {
+      const th = dv.getUint16(pos, true);
+      const code = th >> 6;
+      let tlen = th & 0x3F, hdrSize = 2;
+      if (tlen === 0x3F) { tlen = dv.getUint32(pos + 2, true); hdrSize = 6; }
+      if ([2, 6, 11, 20, 21, 22, 32, 33, 35, 36, 37, 39, 46, 83].includes(code) && tlen >= 2) {
+        const id = dv.getUint16(pos + hdrSize, true);
+        if (id > maxId && id < 65535) maxId = id;
+      }
+      pos += hdrSize + tlen;
+      if (code === 0) break;
+    }
+
+    const bmpId = maxId + 1;
+    const shapeId = maxId + 2;
+    const bmpBody = new Uint8Array(2 + jpegBuf.length);
+    new DataView(bmpBody.buffer).setUint16(0, bmpId, true);
+    bmpBody.set(jpegBuf, 2);
+    const shapeBody = buildBitmapShapeTag(shapeId, bmpId);
+
+    const chunks = [data.subarray(0, hdrEnd)];
+    pos = hdrEnd;
+    const targetFrame = teamIndex + 1;
+
+    while (pos < data.length) {
+      const th = dv.getUint16(pos, true);
+      const code = th >> 6;
+      let tlen = th & 0x3F, hdrSize = 2;
+      if (tlen === 0x3F) { tlen = dv.getUint32(pos + 2, true); hdrSize = 6; }
+      const body = new Uint8Array(data.subarray(pos + hdrSize, pos + hdrSize + tlen));
+      const bdv = new DataView(body.buffer);
+
+      if (code === 39 && bdv.getUint16(0, true) === 316) {
+        chunks.push(makeSwfTag(21, bmpBody), makeSwfTag(2, shapeBody));
+        let p = 4, f = 1;
+        while (p < body.length) {
+          const ith = bdv.getUint16(p, true);
+          const ic = ith >> 6;
+          let il = ith & 0x3F, ihs = 2;
+          if (il === 0x3F) { il = bdv.getUint32(p + 2, true); ihs = 6; }
+          if (ic === 1) f++;
+          else if (ic === 26 && f === targetFrame && (body[p + ihs] & 0x02)) {
+            bdv.setUint16(p + ihs + 3, shapeId, true);
+          }
+          p += ihs + il;
+          if (ic === 0) break;
+        }
+      }
+
+      chunks.push(makeSwfTag(code, body));
+      pos += hdrSize + tlen;
+      if (code === 0) break;
+    }
+
+    return deflateSwf(ver, concatU8(chunks));
+  }
+
+  return { getTeams, saveTeamEdit, getMods, saveMods, applyLanguage, replaceTeamHead };
+})();
