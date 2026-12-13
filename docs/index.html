@@ -136,6 +136,7 @@
     </select>
     <button id="btn-teams" class="primary">Mod Skin / Đội</button>
     <button id="btn-mods" class="primary">Mod Gameplay & Bot</button>
+    <button id="btn-sched" class="primary">Mod Lịch Đấu</button>
     <button id="btn-autoplay">Autoplay: TẮT</button>
     <button id="btn-reload">Tải lại</button>
     <button id="btn-fs">Full</button>
@@ -249,6 +250,25 @@
     </div>
   </div>
 
+  <!-- Panel Mod Lịch Đấu -->
+  <div id="sched-panel" class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <b>Mod Lịch Đấu Giải (61 ngày thi đấu)</b>
+      <span id="sched-status" style="font-size:12px;color:#38bdf8"></span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+      <label class="field" style="flex:1;min-width:180px;">Chọn ngày thi đấu
+        <select id="s-day"></select>
+      </label>
+      <label class="field" style="min-width:150px;">Ngày (DD MMM YYYY)
+        <input id="s-date" type="text" placeholder="13 Aug 2011" />
+      </label>
+      <button id="btn-rand-sched" class="danger">Xáo trộn ngẫu nhiên cả mùa</button>
+      <button id="btn-save-sched" class="primary">Lưu Lịch &amp; Chơi</button>
+    </div>
+    <div id="s-matches" class="grid"></div>
+  </div>
+
   <div id="player-wrap">
     <div id="ruffle-mount" style="width:100%;height:100%;"></div>
   </div>
@@ -292,9 +312,12 @@
     const modeSel = document.getElementById('mode');
     const teamPanel = document.getElementById('team-panel');
     const modPanel = document.getElementById('mod-panel');
+    const schedPanel = document.getElementById('sched-panel');
     const slotSel = document.getElementById('t-slot');
     const statusEl = document.getElementById('team-status');
     const modStatusEl = document.getElementById('mod-status');
+    const schedStatusEl = document.getElementById('sched-status');
+    let schedData = [];
     let player = null;
     let muted = false;
     let teamsData = [];
@@ -463,12 +486,14 @@
 
     document.getElementById('btn-teams').addEventListener('click', () => {
       modPanel.classList.remove('open');
+      schedPanel.classList.remove('open');
       teamPanel.classList.toggle('open');
       if (teamPanel.classList.contains('open') && teamsData.length === 0) fetchTeams();
     });
 
     document.getElementById('btn-mods').addEventListener('click', async () => {
       teamPanel.classList.remove('open');
+      schedPanel.classList.remove('open');
       modPanel.classList.toggle('open');
       if (modPanel.classList.contains('open')) {
         const bytes = await ensureSwfBytes(modeSel.value);
@@ -476,6 +501,74 @@
         document.getElementById('m-time').value = String(m.matchTime || 60);
         document.getElementById('m-bot').value = String(!!m.botFrozen);
       }
+    });
+
+    function renderSchedDay(dayIdx) {
+      const d = schedData[dayIdx];
+      if (!d) return;
+      document.getElementById('s-date').value = d.date;
+      const teamOpts = (sel) => teamsData.map(t => `<option value="${t.index + 1}" ${t.index + 1 === sel ? 'selected' : ''}>${t.index + 1}. ${t.name}</option>`).join('');
+      document.getElementById('s-matches').innerHTML = d.matches.map((m, mi) => `
+        <div style="background:#0f172a;padding:6px;border-radius:6px;display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#94a3b8;">Trận ${mi + 1}</span>
+          <select class="s-home" data-mi="${mi}">${teamOpts(m.home)}</select>
+          <select class="s-away" data-mi="${mi}">${teamOpts(m.away)}</select>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-sched').addEventListener('click', async () => {
+      teamPanel.classList.remove('open');
+      modPanel.classList.remove('open');
+      schedPanel.classList.toggle('open');
+      if (schedPanel.classList.contains('open')) {
+        const bytes = await ensureSwfBytes(modeSel.value);
+        if (teamsData.length === 0) await fetchTeams();
+        schedData = await window.SwfModder.getSchedule(bytes);
+        const daySel = document.getElementById('s-day');
+        daySel.innerHTML = schedData.map((d, i) => `<option value="${i}">Ngày ${i + 1}: ${d.date} (${d.matches.length} trận)</option>`).join('');
+        renderSchedDay(0);
+      }
+    });
+
+    document.getElementById('s-day').addEventListener('change', (e) => renderSchedDay(Number(e.target.value)));
+
+    document.getElementById('btn-save-sched').addEventListener('click', async () => {
+      const dayIdx = Number(document.getElementById('s-day').value);
+      const d = schedData[dayIdx];
+      if (!d) return;
+      const homes = [...document.querySelectorAll('.s-home')].map(el => Number(el.value));
+      const aways = [...document.querySelectorAll('.s-away')].map(el => Number(el.value));
+      const matches = homes.map((h, i) => ({ home: h, away: aways[i] }));
+      const date = document.getElementById('s-date').value.trim() || d.date;
+      schedStatusEl.textContent = 'Đang lưu lịch...';
+      const bytes = await ensureSwfBytes(modeSel.value);
+      currentSwfBytes = await window.SwfModder.saveSchedule(bytes, [{ strIdx: d.strIdx, date, matches }]);
+      d.date = date; d.matches = matches;
+      schedStatusEl.textContent = 'Đã lưu!';
+      player.load({ data: currentSwfBytes });
+    });
+
+    document.getElementById('btn-rand-sched').addEventListener('click', async () => {
+      schedStatusEl.textContent = 'Đang xáo trộn...';
+      const bytes = await ensureSwfBytes(modeSel.value);
+      if (schedData.length === 0) schedData = await window.SwfModder.getSchedule(bytes);
+      // Random permutation of team IDs 1..20 applied consistently across all 61 matchdays (valid 20-team round-robin!)
+      const perm = Array.from({ length: 20 }, (_, i) => i + 1);
+      for (let i = perm.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [perm[i], perm[j]] = [perm[j], perm[i]];
+      }
+      const edits = schedData.map(d => ({
+        strIdx: d.strIdx,
+        date: d.date,
+        matches: d.matches.map(m => ({ home: perm[m.home - 1], away: perm[m.away - 1] }))
+      }));
+      currentSwfBytes = await window.SwfModder.saveSchedule(bytes, edits);
+      schedData = await window.SwfModder.getSchedule(currentSwfBytes);
+      renderSchedDay(Number(document.getElementById('s-day').value) || 0);
+      schedStatusEl.textContent = 'Đã xáo trộn cả mùa giải!';
+      player.load({ data: currentSwfBytes });
     });
 
     async function fileToJpeg64(file) {

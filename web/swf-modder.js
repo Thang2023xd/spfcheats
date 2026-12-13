@@ -418,5 +418,42 @@ window.SwfModder = (() => {
     return deflateSwf(ver, concatU8(chunks));
   }
 
-  return { getTeams, saveTeamEdit, getMods, saveMods, applyLanguage, replaceTeamHead };
+  const FIXTURE_RE = /^(\d{2} [A-Z][a-z]{2} \d{4}) ((?:\d{2}v\d{2})+)$/;
+
+  async function getSchedule(swfBytes) {
+    const ctx = await readAbcContext(swfBytes);
+    const days = [];
+    ctx.strs.forEach((s, strIdx) => {
+      const m = s.match(FIXTURE_RE);
+      if (m) {
+        const matches = [];
+        for (let i = 0; i < m[2].length; i += 5) {
+          matches.push({ home: Number(m[2].slice(i, i + 2)), away: Number(m[2].slice(i + 3, i + 5)) });
+        }
+        days.push({ strIdx, date: m[1], matches });
+      }
+    });
+    return days;
+  }
+
+  async function saveSchedule(swfBytes, edits) {
+    const ctx = await readAbcContext(swfBytes);
+    const newStrs = ctx.strs.slice();
+    const pad2 = n => String(Math.max(1, Math.min(20, n | 0))).padStart(2, '0');
+    for (const item of edits) {
+      if (!newStrs[item.strIdx]) continue;
+      const pairStr = item.matches.map(m => `${pad2(m.home)}v${pad2(m.away)}`).join('');
+      newStrs[item.strIdx] = `${item.date.trim()} ${pairStr}`;
+    }
+    const poolChunks = [encodeU30(newStrs.length)];
+    for (let i = 1; i < newStrs.length; i++) {
+      const b = te.encode(newStrs[i]);
+      poolChunks.push(encodeU30(b.length), b);
+    }
+    const newPool = concatU8(poolChunks);
+    const newAbc = concatU8([ctx.abc.subarray(0, ctx.strPoolStart), newPool, ctx.abc.subarray(ctx.strPoolEnd)]);
+    return writeSwfWithAbc(ctx, newAbc);
+  }
+
+  return { getTeams, saveTeamEdit, getMods, saveMods, applyLanguage, replaceTeamHead, getSchedule, saveSchedule };
 })();
