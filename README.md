@@ -1,29 +1,28 @@
-# Sports Heads: Football Championship (HTML5 + Mod + Cheats)
+# Sports Heads: Football Championship (HTML5 + Cheats + Modder)
 
-Chơi trực tiếp trên trình duyệt (PC & Điện thoại) tại:  
+Play directly in your browser (PC & Mobile):  
 **https://thang2023xd.github.io/spfcheats/**
 
-## Tính năng
-- **HTML5 Port (Ruffle WASM)**: Chạy mượt trên trình duyệt, không cần Flash Player.
+## Features
+- **HTML5 Port (Ruffle WASM)**: Runs natively in modern browsers without Flash Player.
 - **Cheat Edition**:
-  - Mua nâng cấp miễn phí (kể cả khi `0` tiền).
-  - Mỗi lần bấm nâng cấp sẽ **cộng thêm tiền** thay vì trừ.
-  - Mở khóa sẵn toàn bộ **Classic Players / World Cup Stars** (28 đội trong chế độ 2-Player).
-  - Nhúng sẵn credit `MOD + VIET HOA` trực tiếp trong file `.swf`.
-- **Mod trực tiếp trên trình duyệt (Client-side SWF Modder — `swf-modder.js`)**:
-  - **Mod Skin / Đội**: Đổi tên đội, sức mạnh AI (1–10), kiểu áo, màu áo, câu chant.
-  - **Custom Mặt / Cờ Đội**: Upload ảnh PNG/JPG bất kỳ để thay đầu cầu thủ trong game.
-  - **Mod Sân Đá**: 6 chủ đề sân (Cổ điển, Đêm C1, Tuyết, Hoàng hôn, Neon, Lửa).
-  - **Mod Gameplay & Bot**: Chỉnh thời gian trận (5s–255s), bật chế độ Bot đứng im (AI = 0).
-  - **Ngôn ngữ**: Chuyển đổi qua lại giữa English và Tiếng Việt.
-  - **Tải SWF đã mod**: Xuất file `.swf` đã custom về máy.
-- **Autoplay & Chế độ Bot Tự Thua (Auto-Win)**: Tự động chạy/sút (tự tắt khi vào 2-Player hoặc bấm `W A S D`).
-- **Hỗ trợ Điện thoại**: Co giãn màn hình + tay cầm cảm ứng đa điểm chế độ **1P** và **1v1 (2P)**.
+  - Free shop upgrades (works even with `0` cash).
+  - Buying an upgrade **adds cash** instead of subtracting.
+  - **Classic Players / World Cup Stars** unlocked by default (28 teams in 2-Player mode).
+- **Client-Side SWF Modder (`swf-modder.js`, no backend required)**:
+  - **Team & Kit Mod**: Edit team names, AI skill (1–10), kit patterns, primary/secondary colors, and chants.
+  - **Custom Head / Flag**: Upload any PNG/JPG image to replace a team's head sprite in-game.
+  - **Stadium Themes**: 6 visual pitch presets (Classic, Night, Snow, Sunset, Neon, Inferno).
+  - **Gameplay & Bot Mod**: Customize match duration (5s–255s) and freeze Bot AI (`AI = 0`).
+  - **Language Toggle**: Switch in-game strings between English and Vietnamese.
+  - **Download Modded SWF**: Export your customized `.swf` directly from the browser.
+- **Autoplay & Auto-Win**: Automated ground rush/kick loop (automatically disabled when entering 2-Player mode or pressing `W A S D`).
+- **Mobile Support**: Responsive 800:540 viewport with multi-touch virtual gamepad for both **1P** and **1v1 (2P)**.
 
-## Chạy Local (Windows)
-1. Cài [Node.js](https://nodejs.org/).
-2. Double-click `start.bat` (hoặc chạy `node web/server.js`), mở `http://127.0.0.1:8130` trên PC hoặc `http://<IP-LAN>:8130` trên điện thoại cùng Wi-Fi.
+## Run Locally (Windows)
+1. Install [Node.js](https://nodejs.org/).
+2. Run `start.bat` (or `node web/server.js`), then open `http://127.0.0.1:8130` on PC or `http://<LAN-IP>:8130` on mobile over the same Wi-Fi.
 
-## Điều khiển
-- **1 Player**: Phím mũi tên + `Space`
-- **2 Player (1v1)**: P1 `W A S D` + `Space` | P2 Phím mũi tên + `P`
+## Controls
+- **1 Player**: Arrow Keys + `Space`
+- **2 Player (1v1)**: P1 `W A S D` + `Space` | P2 Arrow Keys + `P`
