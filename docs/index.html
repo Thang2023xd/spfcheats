@@ -257,10 +257,13 @@
       <span id="sched-status" style="font-size:12px;color:#38bdf8"></span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
-      <label class="field" style="flex:1;min-width:180px;">Chọn ngày thi đấu
+      <label class="field" style="min-width:160px;">Lọc theo đội của bạn
+        <select id="s-myteam"><option value="0">Tất cả (xem theo ngày)</option></select>
+      </label>
+      <label class="field" style="flex:1;min-width:180px;">Chọn ngày / vòng đấu
         <select id="s-day"></select>
       </label>
-      <label class="field" style="min-width:150px;">Ngày (DD MMM YYYY)
+      <label class="field" style="min-width:140px;">Ngày (DD MMM YYYY)
         <input id="s-date" type="text" placeholder="13 Aug 2011" />
       </label>
       <button id="btn-rand-sched" class="danger">Xáo trộn ngẫu nhiên cả mùa</button>
@@ -503,18 +506,47 @@
       }
     });
 
+    let filteredSchedIndices = [];
+
+    function refreshSchedDayList() {
+      const myTeamId = Number(document.getElementById('s-myteam').value);
+      const daySel = document.getElementById('s-day');
+      filteredSchedIndices = [];
+      const opts = [];
+      schedData.forEach((d, i) => {
+        if (!myTeamId) {
+          filteredSchedIndices.push(i);
+          opts.push(`<option value="${i}">Ngày ${i + 1}: ${d.date} (${d.matches.length} trận)</option>`);
+        } else {
+          const m = d.matches.find(x => x.home === myTeamId || x.away === myTeamId);
+          if (m) {
+            filteredSchedIndices.push(i);
+            const oppId = m.home === myTeamId ? m.away : m.home;
+            const oppName = teamsData[oppId - 1]?.name || ('Đội ' + oppId);
+            const ha = m.home === myTeamId ? 'Sân nhà' : 'Sân khách';
+            opts.push(`<option value="${i}">Vòng ${filteredSchedIndices.length} (${d.date}): vs ${oppName} (${ha})</option>`);
+          }
+        }
+      });
+      daySel.innerHTML = opts.join('');
+      if (filteredSchedIndices.length > 0) renderSchedDay(filteredSchedIndices[0]);
+    }
+
     function renderSchedDay(dayIdx) {
       const d = schedData[dayIdx];
       if (!d) return;
+      const myTeamId = Number(document.getElementById('s-myteam').value);
       document.getElementById('s-date').value = d.date;
       const teamOpts = (sel) => teamsData.map(t => `<option value="${t.index + 1}" ${t.index + 1 === sel ? 'selected' : ''}>${t.index + 1}. ${t.name}</option>`).join('');
-      document.getElementById('s-matches').innerHTML = d.matches.map((m, mi) => `
-        <div style="background:#0f172a;padding:6px;border-radius:6px;display:flex;flex-direction:column;gap:4px;">
-          <span style="font-size:11px;color:#94a3b8;">Trận ${mi + 1}</span>
+      document.getElementById('s-matches').innerHTML = d.matches.map((m, mi) => {
+        const isMine = myTeamId && (m.home === myTeamId || m.away === myTeamId);
+        return `
+        <div style="background:#0f172a;padding:6px;border-radius:6px;display:flex;flex-direction:column;gap:4px;${isMine ? 'border:1px solid #38bdf8;' : ''}">
+          <span style="font-size:11px;color:${isMine ? '#38bdf8' : '#94a3b8'};">Trận ${mi + 1}${isMine ? ' (Trận của bạn)' : ''}</span>
           <select class="s-home" data-mi="${mi}">${teamOpts(m.home)}</select>
           <select class="s-away" data-mi="${mi}">${teamOpts(m.away)}</select>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
 
     document.getElementById('btn-sched').addEventListener('click', async () => {
@@ -526,10 +558,13 @@
           schedStatusEl.textContent = 'Đang đọc lịch...';
           const bytes = await ensureSwfBytes(modeSel.value);
           if (teamsData.length === 0) await fetchTeams();
+          const mySel = document.getElementById('s-myteam');
+          if (mySel.options.length <= 1) {
+            mySel.innerHTML = '<option value="0">Tất cả (xem theo ngày)</option>' +
+              teamsData.map(t => `<option value="${t.index + 1}">${t.index + 1}. ${t.name}</option>`).join('');
+          }
           schedData = await window.SwfModder.getSchedule(bytes);
-          const daySel = document.getElementById('s-day');
-          daySel.innerHTML = schedData.map((d, i) => `<option value="${i}">Ngày ${i + 1}: ${d.date} (${d.matches.length} trận)</option>`).join('');
-          renderSchedDay(0);
+          refreshSchedDayList();
           schedStatusEl.textContent = '';
         } catch (err) {
           schedStatusEl.textContent = 'Lỗi đọc lịch: ' + err.message;
@@ -537,6 +572,7 @@
       }
     });
 
+    document.getElementById('s-myteam').addEventListener('change', refreshSchedDayList);
     document.getElementById('s-day').addEventListener('change', (e) => renderSchedDay(Number(e.target.value)));
 
     function clearGameSave() {
