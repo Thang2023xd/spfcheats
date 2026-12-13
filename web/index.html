@@ -522,53 +522,76 @@
       modPanel.classList.remove('open');
       schedPanel.classList.toggle('open');
       if (schedPanel.classList.contains('open')) {
-        const bytes = await ensureSwfBytes(modeSel.value);
-        if (teamsData.length === 0) await fetchTeams();
-        schedData = await window.SwfModder.getSchedule(bytes);
-        const daySel = document.getElementById('s-day');
-        daySel.innerHTML = schedData.map((d, i) => `<option value="${i}">Ngày ${i + 1}: ${d.date} (${d.matches.length} trận)</option>`).join('');
-        renderSchedDay(0);
+        try {
+          schedStatusEl.textContent = 'Đang đọc lịch...';
+          const bytes = await ensureSwfBytes(modeSel.value);
+          if (teamsData.length === 0) await fetchTeams();
+          schedData = await window.SwfModder.getSchedule(bytes);
+          const daySel = document.getElementById('s-day');
+          daySel.innerHTML = schedData.map((d, i) => `<option value="${i}">Ngày ${i + 1}: ${d.date} (${d.matches.length} trận)</option>`).join('');
+          renderSchedDay(0);
+          schedStatusEl.textContent = '';
+        } catch (err) {
+          schedStatusEl.textContent = 'Lỗi đọc lịch: ' + err.message;
+        }
       }
     });
 
     document.getElementById('s-day').addEventListener('change', (e) => renderSchedDay(Number(e.target.value)));
 
+    function clearGameSave() {
+      for (const k of Object.keys(localStorage)) {
+        if (k.includes('kChampSportsHeadsSoccer4') || k.startsWith('ruffle')) {
+          localStorage.removeItem(k);
+        }
+      }
+    }
+
     document.getElementById('btn-save-sched').addEventListener('click', async () => {
-      const dayIdx = Number(document.getElementById('s-day').value);
-      const d = schedData[dayIdx];
-      if (!d) return;
-      const homes = [...document.querySelectorAll('.s-home')].map(el => Number(el.value));
-      const aways = [...document.querySelectorAll('.s-away')].map(el => Number(el.value));
-      const matches = homes.map((h, i) => ({ home: h, away: aways[i] }));
-      const date = document.getElementById('s-date').value.trim() || d.date;
-      schedStatusEl.textContent = 'Đang lưu lịch...';
-      const bytes = await ensureSwfBytes(modeSel.value);
-      currentSwfBytes = await window.SwfModder.saveSchedule(bytes, [{ strIdx: d.strIdx, date, matches }]);
-      d.date = date; d.matches = matches;
-      schedStatusEl.textContent = 'Đã lưu!';
-      player.load({ data: currentSwfBytes });
+      try {
+        const dayIdx = Number(document.getElementById('s-day').value);
+        const d = schedData[dayIdx];
+        if (!d) return;
+        const homes = [...document.querySelectorAll('.s-home')].map(el => Number(el.value));
+        const aways = [...document.querySelectorAll('.s-away')].map(el => Number(el.value));
+        const matches = homes.map((h, i) => ({ home: h, away: aways[i] }));
+        const date = document.getElementById('s-date').value.trim() || d.date;
+        schedStatusEl.textContent = 'Đang lưu lịch...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        currentSwfBytes = await window.SwfModder.saveSchedule(bytes, [{ strIdx: d.strIdx, date, matches }]);
+        d.date = date; d.matches = matches;
+        clearGameSave();
+        schedStatusEl.textContent = 'Đã lưu lịch & xóa save cũ! Bấm NEW GAME để áp dụng.';
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        schedStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
     });
 
     document.getElementById('btn-rand-sched').addEventListener('click', async () => {
-      schedStatusEl.textContent = 'Đang xáo trộn...';
-      const bytes = await ensureSwfBytes(modeSel.value);
-      if (schedData.length === 0) schedData = await window.SwfModder.getSchedule(bytes);
-      // Random permutation of team IDs 1..20 applied consistently across all 61 matchdays (valid 20-team round-robin!)
-      const perm = Array.from({ length: 20 }, (_, i) => i + 1);
-      for (let i = perm.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [perm[i], perm[j]] = [perm[j], perm[i]];
+      try {
+        schedStatusEl.textContent = 'Đang xáo trộn...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        if (schedData.length === 0) schedData = await window.SwfModder.getSchedule(bytes);
+        const perm = Array.from({ length: 20 }, (_, i) => i + 1);
+        for (let i = perm.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [perm[i], perm[j]] = [perm[j], perm[i]];
+        }
+        const edits = schedData.map(d => ({
+          strIdx: d.strIdx,
+          date: d.date,
+          matches: d.matches.map(m => ({ home: perm[m.home - 1], away: perm[m.away - 1] }))
+        }));
+        currentSwfBytes = await window.SwfModder.saveSchedule(bytes, edits);
+        schedData = await window.SwfModder.getSchedule(currentSwfBytes);
+        renderSchedDay(Number(document.getElementById('s-day').value) || 0);
+        clearGameSave();
+        schedStatusEl.textContent = 'Đã xáo trộn & xóa save cũ! Bấm NEW GAME để áp dụng.';
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        schedStatusEl.textContent = 'Lỗi: ' + err.message;
       }
-      const edits = schedData.map(d => ({
-        strIdx: d.strIdx,
-        date: d.date,
-        matches: d.matches.map(m => ({ home: perm[m.home - 1], away: perm[m.away - 1] }))
-      }));
-      currentSwfBytes = await window.SwfModder.saveSchedule(bytes, edits);
-      schedData = await window.SwfModder.getSchedule(currentSwfBytes);
-      renderSchedDay(Number(document.getElementById('s-day').value) || 0);
-      schedStatusEl.textContent = 'Đã xáo trộn cả mùa giải!';
-      player.load({ data: currentSwfBytes });
     });
 
     async function fileToJpeg64(file) {
