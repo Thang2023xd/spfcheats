@@ -161,6 +161,7 @@
       <option value="vi">Tiếng Việt</option>
     </select>
     <button id="btn-ezwin" class="danger" title="Bot đứng im + Trận 10s + Bật Autoplay">Chế độ Bot Tự Thua (Auto-Win)</button>
+    <button id="btn-vleague" class="primary" style="background:#b91c1c;border-color:#dc2626;" title="Đổi cả 20 đội sang V-League + màu áo + năm hiện tại">Giải V-League (1-Click)</button>
     <button id="btn-pad">Tay cầm ĐT</button>
     <button id="btn-1v1">Tay cầm: 1P</button>
     <button id="btn-download" class="primary">Tải SWF đã mod</button>
@@ -320,7 +321,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=3"></script>
+  <script src="swf-modder.js?v=4"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -659,6 +660,28 @@
         player.load({ data: currentSwfBytes });
       } catch (err) {
         schedStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('s-bulk-year').value = String(new Date().getFullYear());
+
+    document.getElementById('btn-vleague').addEventListener('click', async () => {
+      const ls = document.getElementById('lang-status');
+      try {
+        ls.textContent = 'Đang chuyển sang V-League...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        const realYear = new Date().getFullYear();
+        currentSwfBytes = await window.SwfModder.applyVLeaguePreset(bytes, realYear);
+        clearGameSave();
+        if (teamsData.length > 0) await fetchTeams();
+        if (schedData.length > 0) {
+          schedData = await window.SwfModder.getSchedule(currentSwfBytes);
+          refreshSchedDayList();
+        }
+        ls.textContent = `Đã chuyển 20 đội sang V-League (${realYear}/${realYear + 1})! Bấm NEW GAME để chơi.`;
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        ls.textContent = 'Lỗi: ' + err.message;
       }
     });
 

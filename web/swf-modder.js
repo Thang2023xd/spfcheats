@@ -501,5 +501,80 @@ window.SwfModder = (() => {
     return writeSwfWithAbc(ctx, newAbc);
   }
 
-  return { getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage, replaceTeamHead, getSchedule, saveSchedule, bulkShiftScheduleYear };
+  const VLEAGUE_TEAMS = [
+    { name: 'Cong An Ha Noi', skill: 10, pattern: 'sleeves', c1: 'red', c2: 'yellow', chant: 'CAHN Vo Dich!' },
+    { name: 'Nam Dinh', skill: 9, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Thep Xanh Nam Dinh!' },
+    { name: 'The Cong Viettel', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Con Loc Do!' },
+    { name: 'Ha Noi FC', skill: 9, pattern: 'sleeves', c1: 'claret', c2: 'yellow', chant: 'Ha Noi Niem Tin!' },
+    { name: 'Hai Phong', skill: 8, pattern: 'stripe', c1: 'red', c2: 'white', chant: 'Chao Lua Lach Tray!' },
+    { name: 'Hoang Anh Gia Lai', skill: 8, pattern: 'sleeves', c1: 'white', c2: 'blue', chant: 'HAGL Pho Nui!' },
+    { name: 'Hong Linh Ha Tinh', skill: 7, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Nui Hong Song La!' },
+    { name: 'Song Lam Nghe An', skill: 7, pattern: 'plain', c1: 'yellow', c2: 'blue', chant: 'Xu Nghe Quyet Thang!' },
+    { name: 'Dong A Thanh Hoa', skill: 8, pattern: 'sleeves', c1: 'yellow', c2: 'black', chant: 'Xu Thanh Chien Thang!' },
+    { name: 'SHB Da Nang', skill: 7, pattern: 'plain', c1: 'orange', c2: 'black', chant: 'Song Han Ruc Lua!' },
+    { name: 'Binh Duong', skill: 8, pattern: 'sleeves', c1: 'blue', c2: 'white', chant: 'Dat Thu Quyet Thang!' },
+    { name: 'TP Ho Chi Minh', skill: 7, pattern: 'halves', c1: 'red', c2: 'blue', chant: 'Chien Ham Do!' },
+    { name: 'Quang Nam', skill: 6, pattern: 'plain', c1: 'green', c2: 'yellow', chant: 'Quang Nam Tien Len!' },
+    { name: 'Ninh Binh FC', skill: 7, pattern: 'sleeves', c1: 'green', c2: 'white', chant: 'Co Do Hoa Lu!' },
+    { name: 'Binh Dinh', skill: 7, pattern: 'sleeves', c1: 'orange', c2: 'white', chant: 'Dat Vo Quyet Thang!' },
+    { name: 'PVF-CAND', skill: 6, pattern: 'stripe', c1: 'red', c2: 'black', chant: 'Suc Tre PVF!' },
+    { name: 'Khanh Hoa', skill: 5, pattern: 'plain', c1: 'skyblue', c2: 'white', chant: 'Pho Bien Khanh Hoa!' },
+    { name: 'Long An', skill: 5, pattern: 'hoops', c1: 'red', c2: 'white', chant: 'Long An Co Len!' },
+    { name: 'Ba Ria Vung Tau', skill: 5, pattern: 'halves', c1: 'yellow', c2: 'blue', chant: 'Ospreys Vung Tau!' },
+    { name: 'Dong Thap', skill: 5, pattern: 'sleeves', c1: 'yellow', c2: 'green', chant: 'Dat Sen Hong!' }
+  ];
+
+  async function applyVLeaguePreset(swfBytes, startYear = new Date().getFullYear()) {
+    const ctx = await readAbcContext(swfBytes);
+    const teams = parseTeamsFromCtx(ctx);
+    const abc = new Uint8Array(ctx.abc);
+    const newStrs = ctx.strs.slice();
+
+    const setStr = (info, strVal) => {
+      const found = ctx.strs.indexOf(strVal);
+      if (found >= 128 && found < 16384 && info.len === 2) {
+        const enc = encodeU30(found);
+        abc[info.off] = enc[0];
+        abc[info.off + 1] = enc[1];
+      }
+    };
+
+    for (let i = 0; i < Math.min(20, teams.length); i++) {
+      const t = teams[i];
+      const v = VLEAGUE_TEAMS[i];
+      abc[t.skillOff] = v.skill;
+      setStr(t.strIdxOffs[0], v.pattern);
+      setStr(t.strIdxOffs[2], v.c1);
+      setStr(t.strIdxOffs[5], v.c1);
+      setStr(t.strIdxOffs[6], v.c1);
+      setStr(t.strIdxOffs[3], v.c2);
+      setStr(t.strIdxOffs[4], v.c2);
+      setStr(t.strIdxOffs[7], v.c2);
+      setStr(t.strIdxOffs[8], v.c2);
+      newStrs[t.strIdxOffs[1].idx] = v.name;
+      newStrs[t.strIdxOffs[9].idx] = v.chant;
+    }
+
+    let baseYear = null;
+    for (let i = 1; i < newStrs.length; i++) {
+      const m = newStrs[i].match(FIXTURE_RE);
+      if (m) {
+        const parts = m[1].split(' ');
+        const y = Number(parts[2]);
+        if (baseYear === null) baseYear = y;
+        newStrs[i] = `${parts[0]} ${parts[1]} ${startYear + (y - baseYear)} ${m[2]}`;
+      }
+    }
+
+    const poolChunks = [encodeU30(newStrs.length)];
+    for (let i = 1; i < newStrs.length; i++) {
+      const b = te.encode(newStrs[i]);
+      poolChunks.push(encodeU30(b.length), b);
+    }
+    const newPool = concatU8(poolChunks);
+    const newAbc = concatU8([abc.subarray(0, ctx.strPoolStart), newPool, abc.subarray(ctx.strPoolEnd)]);
+    return writeSwfWithAbc(ctx, newAbc);
+  }
+
+  return { getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage, replaceTeamHead, getSchedule, saveSchedule, bulkShiftScheduleYear, applyVLeaguePreset };
 })();
