@@ -856,15 +856,19 @@ window.SwfModder = (() => {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const dv = new DataView(bytes.buffer);
     const nb = te.encode('round');
+    // AMF0 property: u16be nameLen + name + type 0x00 (Number) + float64be
     const pat = new Uint8Array(2 + nb.length + 1);
     pat[0] = 0; pat[1] = nb.length; pat.set(nb, 2); pat[2 + nb.length] = 0x00;
     const off = indexOfBytes(bytes, pat);
     if (off === -1) throw new Error('Không tìm thấy biến round trong Save! Hãy đá qua 1 trận hoặc lưu game trước.');
     const valOff = off + pat.length;
-    dv.setFloat64(valOff, Math.max(0, Math.min(60, (roundNum | 0) - 1)), false);
+    const oldVal = dv.getFloat64(valOff, false);
+    const newVal = Math.max(0, Math.min(60, (roundNum | 0) - 1));
+    dv.setFloat64(valOff, newVal, false);
     let outBin = '';
     for (let i = 0; i < bytes.length; i++) outBin += String.fromCharCode(bytes[i]);
     localStorage.setItem(key, btoa(outBin));
+    return { key, oldRound: oldVal + 1, newRound: newVal + 1 };
   }
 
   return {

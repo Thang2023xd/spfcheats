@@ -335,7 +335,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=12"></script>
+  <script src="swf-modder.js?v=13"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -364,27 +364,55 @@
       return currentSwfBytes;
     }
 
+    const RUFFLE_CONFIG = {
+      autoplay: 'on',
+      unmuteOverlay: 'visible',
+      splashScreen: false,
+      backgroundColor: '#000000',
+      letterbox: 'on',
+      scale: 'showAll',
+      warnOnUnsupportedContent: false,
+      defaultFonts: {
+        sans: ['Arial', 'Segoe UI', 'Tahoma', 'sans-serif']
+      }
+    };
+
+    function createRufflePlayer() {
+      const ruffle = window.RufflePlayer?.newest();
+      if (!ruffle) return null;
+      const p = ruffle.createPlayer();
+      p.config = { ...RUFFLE_CONFIG };
+      if (muted) p.volume = 0;
+      return p;
+    }
+
+    // Destroy player so in-memory SharedObject flushes BEFORE we patch localStorage.
+    // Patching then calling player.load() alone lets Ruffle flush the OLD save over the patch.
+    async function remountPlayerWithBytes(bytes) {
+      if (player) {
+        try { player.remove(); } catch (_) {}
+        player = null;
+      }
+      mount.innerHTML = '';
+      await new Promise((r) => setTimeout(r, 50));
+      player = createRufflePlayer();
+      if (!player) {
+        mount.innerHTML = '<p style="padding:20px;color:#f87171">Không tải được Ruffle.</p>';
+        return false;
+      }
+      mount.appendChild(player);
+      await player.load({ data: bytes });
+      return true;
+    }
+
     async function loadGame(swfUrl, forceRefetch = false) {
       if (!player) {
         mount.innerHTML = '';
-        const ruffle = window.RufflePlayer?.newest();
-        if (!ruffle) {
+        player = createRufflePlayer();
+        if (!player) {
           mount.innerHTML = '<p style="padding:20px;color:#f87171">Không tải được Ruffle.</p>';
           return;
         }
-        player = ruffle.createPlayer();
-        player.config = {
-          autoplay: 'on',
-          unmuteOverlay: 'visible',
-          splashScreen: false,
-          backgroundColor: '#000000',
-          letterbox: 'on',
-          scale: 'showAll',
-          warnOnUnsupportedContent: false,
-          defaultFonts: {
-            sans: ['Arial', 'Segoe UI', 'Tahoma', 'sans-serif']
-          }
-        };
         mount.appendChild(player);
       }
       const bytes = await ensureSwfBytes(swfUrl, forceRefetch);
@@ -849,12 +877,28 @@
       setAutoplay(true);
     });
 
-    document.getElementById('btn-jump-round').addEventListener('click', () => {
+    document.getElementById('btn-jump-round').addEventListener('click', async () => {
       try {
         const r = Number(document.getElementById('m-round').value);
-        window.SwfModder.jumpToRound(r);
-        modStatusEl.textContent = `Đã nhảy tới vòng/ngày ${r}! Bấm CHOI TIEP (CONTINUE) để đá ngay.`;
-        player.load({ data: currentSwfBytes });
+        if (!r || r < 1 || r > 61) {
+          modStatusEl.textContent = 'Vòng phải từ 1 đến 61.';
+          return;
+        }
+        const bytes = currentSwfBytes || await ensureSwfBytes(modeSel.value);
+        modStatusEl.textContent = 'Đang ghi save & reload...';
+        // 1) Unload first → flush OLD SharedObject to localStorage
+        if (player) {
+          try { player.remove(); } catch (_) {}
+          player = null;
+        }
+        mount.innerHTML = '';
+        await new Promise((res) => setTimeout(res, 50));
+        // 2) Patch round AFTER flush so it is not overwritten
+        const info = window.SwfModder.jumpToRound(r);
+        // 3) Fresh load reads the patched save
+        const ok = await remountPlayerWithBytes(bytes);
+        if (!ok) return;
+        modStatusEl.textContent = `Đã nhảy ngày ${info.oldRound} → ${info.newRound}. Bấm CHOI TIEP (CONTINUE) — đừng NEW GAME.`;
       } catch (err) {
         modStatusEl.textContent = 'Lỗi: ' + err.message;
       }
