@@ -338,7 +338,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=5"></script>
+  <script src="swf-modder.js?v=6"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -682,21 +682,63 @@
 
     document.getElementById('s-bulk-year').value = String(new Date().getFullYear());
 
+    const COLOR_HEX = {
+      red: '#dc2626', blue: '#2563eb', skyblue: '#38bdf8', darkblue: '#1e3a8a',
+      white: '#f8fafc', yellow: '#facc15', green: '#16a34a', black: '#18181b',
+      orange: '#ea580c', claret: '#7f1d1d'
+    };
+
+    function generateTeamBadgeJpeg(team) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const hex1 = COLOR_HEX[team.c1] || '#2563eb';
+      const hex2 = COLOR_HEX[team.c2] || '#f8fafc';
+      g.fillStyle = hex1;
+      g.fillRect(0, 0, 64, 64);
+      // Pattern stripe/halves/hoops
+      g.fillStyle = hex2;
+      if (team.pattern === 'halves') g.fillRect(32, 0, 32, 64);
+      else if (team.pattern === 'stripe') { g.fillRect(12, 0, 12, 64); g.fillRect(40, 0, 12, 64); }
+      else if (team.pattern === 'hoops') { g.fillRect(0, 14, 64, 12); g.fillRect(0, 40, 64, 12); }
+      else { g.fillRect(0, 48, 64, 16); }
+      // Border
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 4;
+      g.strokeRect(2, 2, 60, 60);
+      // Team initials badge
+      const abbr = team.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
+      g.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      g.fillRect(6, 18, 52, 26);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 18px Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(abbr, 32, 32);
+      return c.toDataURL('image/jpeg', 0.92);
+    }
+
     document.getElementById('btn-apply-league').addEventListener('click', async () => {
       const ls = document.getElementById('lang-status');
       const preset = document.getElementById('league-preset').value;
       try {
-        ls.textContent = 'Đang chuyển giải...';
+        ls.textContent = 'Đang chuyển giải & tạo avatar 20 đội...';
         const bytes = await ensureSwfBytes(modeSel.value);
         const realYear = new Date().getFullYear();
-        currentSwfBytes = await window.SwfModder.applyLeaguePreset(bytes, preset, realYear);
+        let nextBytes = await window.SwfModder.applyLeaguePreset(bytes, preset, realYear);
+        if (preset !== 'epl') {
+          const presetTeams = window.SwfModder.getPresetTeams(preset);
+          const badges = presetTeams.map(t => generateTeamBadgeJpeg(t));
+          nextBytes = await window.SwfModder.replaceAllTeamHeads(nextBytes, badges);
+        }
+        currentSwfBytes = nextBytes;
         clearGameSave();
         if (teamsData.length > 0) await fetchTeams();
         if (schedData.length > 0) {
           schedData = await window.SwfModder.getSchedule(currentSwfBytes);
           refreshSchedDayList();
         }
-        ls.textContent = `Đã đổi sang giải ${preset.toUpperCase()} (${realYear}/${realYear + 1})! Bấm NEW GAME để chơi.`;
+        ls.textContent = `Đã đổi sang giải ${preset.toUpperCase()} (${realYear}/${realYear + 1}) kèm avatar 20 đội! Bấm NEW GAME để chơi.`;
         player.load({ data: currentSwfBytes });
       } catch (err) {
         ls.textContent = 'Lỗi: ' + err.message;

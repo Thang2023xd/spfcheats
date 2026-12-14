@@ -691,10 +691,85 @@ window.SwfModder = (() => {
     localStorage.setItem(key, btoa(bin));
   }
 
+  async function replaceAllTeamHeads(swfBytes, jpegDataUrls) {
+    const { ver, data } = await inflateSwf(swfBytes);
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const nbits = data[0] >> 3;
+    const hdrEnd = Math.ceil((5 + nbits * 4) / 8) + 4;
+
+    let maxId = 604;
+    let pos = hdrEnd;
+    while (pos < data.length) {
+      const th = dv.getUint16(pos, true);
+      const code = th >> 6;
+      let tlen = th & 0x3F, hdrSize = 2;
+      if (tlen === 0x3F) { tlen = dv.getUint32(pos + 2, true); hdrSize = 6; }
+      if ([2, 6, 11, 20, 21, 22, 32, 33, 35, 36, 37, 39, 46, 83].includes(code) && tlen >= 2) {
+        const id = dv.getUint16(pos + hdrSize, true);
+        if (id > maxId && id < 65535) maxId = id;
+      }
+      pos += hdrSize + tlen;
+      if (code === 0) break;
+    }
+
+    const newTags = [];
+    const frameToShape = new Map();
+    for (let i = 0; i < jpegDataUrls.length; i++) {
+      if (!jpegDataUrls[i]) continue;
+      const b64 = jpegDataUrls[i].replace(/^data:image\/\w+;base64,/, '');
+      const bin = atob(b64);
+      const jpegBuf = new Uint8Array(bin.length);
+      for (let j = 0; j < bin.length; j++) jpegBuf[j] = bin.charCodeAt(j);
+
+      const bmpId = ++maxId;
+      const shapeId = ++maxId;
+      const bmpBody = new Uint8Array(2 + jpegBuf.length);
+      new DataView(bmpBody.buffer).setUint16(0, bmpId, true);
+      bmpBody.set(jpegBuf, 2);
+      newTags.push(makeSwfTag(21, bmpBody), makeSwfTag(2, buildBitmapShapeTag(shapeId, bmpId)));
+      frameToShape.set(i + 1, shapeId);
+    }
+
+    const chunks = [data.subarray(0, hdrEnd)];
+    pos = hdrEnd;
+    while (pos < data.length) {
+      const th = dv.getUint16(pos, true);
+      const code = th >> 6;
+      let tlen = th & 0x3F, hdrSize = 2;
+      if (tlen === 0x3F) { tlen = dv.getUint32(pos + 2, true); hdrSize = 6; }
+      const body = new Uint8Array(data.subarray(pos + hdrSize, pos + hdrSize + tlen));
+      const bdv = new DataView(body.buffer);
+
+      if (code === 39 && bdv.getUint16(0, true) === 316) {
+        for (const t of newTags) chunks.push(t);
+        let p = 4, f = 1;
+        while (p < body.length) {
+          const ith = bdv.getUint16(p, true);
+          const ic = ith >> 6;
+          let il = ith & 0x3F, ihs = 2;
+          if (il === 0x3F) { il = bdv.getUint32(p + 2, true); ihs = 6; }
+          if (ic === 1) f++;
+          else if (ic === 26 && frameToShape.has(f) && (body[p + ihs] & 0x02)) {
+            bdv.setUint16(p + ihs + 3, frameToShape.get(f), true);
+          }
+          p += ihs + il;
+          if (ic === 0) break;
+        }
+      }
+
+      chunks.push(makeSwfTag(code, body));
+      pos += hdrSize + tlen;
+      if (code === 0) break;
+    }
+
+    return deflateSwf(ver, concatU8(chunks));
+  }
+
   return {
     getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage,
-    replaceTeamHead, getSchedule, saveSchedule, bulkShiftScheduleYear,
+    replaceTeamHead, replaceAllTeamHeads, getSchedule, saveSchedule, bulkShiftScheduleYear,
     applyVLeaguePreset: (b, y) => applyLeaguePreset(b, 'vleague', y),
-    applyLeaguePreset, readSolNumericFields, writeSolNumericField
+    applyLeaguePreset, getPresetTeams: (id) => LEAGUE_PRESETS[id] || VLEAGUE_TEAMS,
+    readSolNumericFields, writeSolNumericField
   };
 })();
