@@ -131,7 +131,9 @@ function buildShopEditText(charId, boundsRect, text, heightTwips, rgba) {
 }
 
 const SHOP_VI_LABELS = {
+  // Shop (shop_91)
   468: { bounds: [694, 2800, 43, 400], text: 'TIEN DOI', h: 300, color: [0, 0, 0, 255] },
+  473: { bounds: [704, 3400, 43, 400], text: 'VO DICH DE MO', h: 240, color: [255, 255, 255, 255] },
   475: { bounds: [687, 2900, 52, 420], text: 'KHUNG NHO', h: 300, color: [255, 255, 255, 255] },
   478: { bounds: [678, 2600, 56, 440], text: 'NHAY', h: 300, color: [255, 255, 255, 255] },
   479: { bounds: [706, 2600, 52, 420], text: 'TOC DO', h: 300, color: [255, 255, 255, 255] },
@@ -139,7 +141,31 @@ const SHOP_VI_LABELS = {
   484: { bounds: [706, 2600, 52, 420], text: 'LUC SUT', h: 300, color: [255, 255, 255, 255] },
   487: { bounds: [704, 2600, 43, 400], text: 'KHONG LO', h: 300, color: [255, 255, 255, 255] },
   488: { bounds: [696, 2700, 17, 360], text: "(PHIM 'B')", h: 220, color: [255, 255, 255, 255] },
-  489: { bounds: [413, 3000, 241, 1176], text: 'CUA HANG', h: 520, color: [255, 255, 255, 255] }
+  489: { bounds: [413, 3000, 241, 1176], text: 'CUA HANG', h: 520, color: [255, 255, 255, 255] },
+  // Bottom 3 buttons & Play button
+  436: { bounds: [200, 2600, 80, 560], text: 'TRANG CHU', h: 360, color: [14, 90, 38, 255] },
+  358: { bounds: [200, 2600, 80, 560], text: 'HUONG DAN', h: 360, color: [14, 90, 38, 255] },
+  429: { bounds: [200, 2600, 80, 560], text: 'THANH TUU', h: 360, color: [14, 90, 38, 255] },
+  253: { bounds: [50, 2200, 124, 666], text: 'CHOI NGAY', h: 420, color: [14, 90, 38, 255] },
+  // Instructions 18 power-ups
+  240: { bounds: [567, 2500, 4, 260], text: 'TANG TOC DO', h: 200, color: [255, 255, 255, 255] },
+  241: { bounds: [623, 2500, 4, 260], text: 'GIAM TOC DO', h: 200, color: [255, 255, 255, 255] },
+  242: { bounds: [572, 2500, 6, 260], text: 'NHAY CAO HON', h: 200, color: [255, 255, 255, 255] },
+  243: { bounds: [623, 2500, 6, 260], text: 'NHAY THAP DI', h: 200, color: [255, 255, 255, 255] },
+  244: { bounds: [571, 2800, 6, 387], text: 'DONG BANG DOI THU', h: 190, color: [255, 255, 255, 255] },
+  245: { bounds: [622, 2800, 6, 387], text: 'TU DONG BANG MINH', h: 190, color: [255, 255, 255, 255] },
+  246: { bounds: [572, 2500, 4, 260], text: 'KHUNG THANH TO', h: 200, color: [255, 255, 255, 255] },
+  247: { bounds: [618, 2500, 4, 260], text: 'KHUNG THANH NHO', h: 200, color: [255, 255, 255, 255] },
+  251: { bounds: [572, 2500, 6, 260], text: 'HOA KHONG LO', h: 200, color: [255, 255, 255, 255] },
+  248: { bounds: [623, 2500, 6, 260], text: 'THU NHO LAI', h: 200, color: [255, 255, 255, 255] },
+  327: { bounds: [572, 2500, 6, 260], text: 'GAY CHAN MINH', h: 200, color: [255, 255, 255, 255] },
+  328: { bounds: [623, 2600, 4, 260], text: 'DOI THU GAY CHAN', h: 200, color: [255, 255, 255, 255] },
+  325: { bounds: [568, 2500, 4, 260], text: 'BOM NO', h: 200, color: [255, 255, 255, 255] },
+  326: { bounds: [618, 2500, 4, 260], text: 'BONG XIT', h: 200, color: [255, 255, 255, 255] },
+  329: { bounds: [618, 2500, 4, 260], text: 'BONG TO', h: 200, color: [255, 255, 255, 255] },
+  250: { bounds: [623, 2500, 6, 260], text: 'BONG SIEU NAY', h: 200, color: [255, 255, 255, 255] },
+  330: { bounds: [618, 2500, 4, 260], text: 'BONG NHO', h: 200, color: [255, 255, 255, 255] },
+  249: { bounds: [623, 2500, 6, 260], text: 'CDV CHAY RONG', h: 200, color: [255, 255, 255, 255] }
 };
 
 const nbits2 = data[0] >> 3;
