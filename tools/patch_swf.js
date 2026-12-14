@@ -245,7 +245,7 @@ while (p2 < data.length) {
       { id: 718, depth: 20002, x: 13600, y: 1280, w: 2100, h: 460 }    // YOU label (below head)
     ];
     for (const c of covers) {
-      chunks.push(makeTag(2, buildSolidRectShape(c.id, c.w, c.h, [70, 114, 46, 255])));
+      chunks.push(makeTag(32, buildSolidRectShape(c.id, c.w, c.h, [70, 114, 46, 255])));
       const po = Buffer.alloc(5); po[0] = 0x06; po.writeUInt16LE(c.depth, 1); po.writeUInt16LE(c.id, 3);
       chunks.push(makeTag(26, Buffer.concat([po, buildMatrix(c.x, c.y)])));
     }
