@@ -200,8 +200,8 @@ function buildSolidRectShape(shapeId, wTwips, hTwips, rgba) {
   bw.writeBits(0, 1); bw.writeBits(0, 1); bw.writeBits(0, 1); bw.writeBits(1, 1); bw.writeBits(0, 1); bw.writeBits(0, 1);
   bw.writeBits(1, 1); // FillStyle1 = 1
   for (const [vert, delta] of [[0, wTwips], [1, hTwips], [0, -wTwips], [1, -hTwips]]) {
-    bw.writeBits(1, 1); bw.writeBits(1, 1); bw.writeBits(12, 4); // 14-bit signed
-    bw.writeBits(0, 1); bw.writeBits(vert, 1); bw.writeSBits(delta, 14);
+    bw.writeBits(1, 1); bw.writeBits(1, 1); bw.writeBits(13, 4); // 15-bit signed (max 16383)
+    bw.writeBits(0, 1); bw.writeBits(vert, 1); bw.writeSBits(delta, 15);
   }
   bw.writeBits(0, 6);
   return Buffer.concat([idBuf, bounds, fillHdr, bw.toBuffer()]);
