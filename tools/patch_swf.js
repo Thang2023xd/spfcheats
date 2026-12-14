@@ -238,19 +238,25 @@ while (p2 < data.length) {
     }
   }
   if (code === 1 && frame === 4) {
-    // Cover top vector text on Instructions (Frame 4) & add Vietnamese header labels
-    const bgId = 710;
-    chunks.push(makeTag(2, buildSolidRectShape(bgId, 11200, 2900, [74, 118, 49, 255])));
-    const poBg = Buffer.alloc(5); poBg[0] = 0x06; poBg.writeUInt16LE(900, 1); poBg.writeUInt16LE(bgId, 3);
-    chunks.push(makeTag(26, Buffer.concat([poBg, buildMatrix(2400, 160)])));
+    // Cover top English text on Instructions (Frame 4) at high depth (20000+) & add Vietnamese labels
+    const covers = [
+      { id: 710, depth: 20000, x: 2400, y: 0, w: 11200, h: 3000 },     // Center title + 2 lines
+      { id: 717, depth: 20001, x: 300, y: 1280, w: 2100, h: 460 },     // OPPONENT label (below head)
+      { id: 718, depth: 20002, x: 13600, y: 1280, w: 2100, h: 460 }    // YOU label (below head)
+    ];
+    for (const c of covers) {
+      chunks.push(makeTag(2, buildSolidRectShape(c.id, c.w, c.h, [70, 114, 46, 255])));
+      const po = Buffer.alloc(5); po[0] = 0x06; po.writeUInt16LE(c.depth, 1); po.writeUInt16LE(c.id, 3);
+      chunks.push(makeTag(26, Buffer.concat([po, buildMatrix(c.x, c.y)])));
+    }
 
     const instHdrs = [
-      { id: 711, depth: 901, x: 5200, y: 120, w: 5600, text: 'HUONG DAN', h: 640 },
-      { id: 712, depth: 902, x: 6600, y: 1120, w: 3000, text: '10 TRAN DAU', h: 240 },
-      { id: 713, depth: 903, x: 700, y: 1240, w: 2000, text: 'DOI THU', h: 240 },
-      { id: 714, depth: 904, x: 14100, y: 1240, w: 1600, text: 'BAN', h: 240 },
-      { id: 715, depth: 905, x: 1800, y: 1680, w: 12400, text: 'DI CHUYEN: MUI TEN | NHAY: MUI TEN LEN | SUT: SPACE', h: 260 },
-      { id: 716, depth: 906, x: 2400, y: 2220, w: 11200, text: 'SUT TRUNG VAT PHAM DE KICH HOAT HIEU UNG:', h: 260 }
+      { id: 711, depth: 20011, x: 5200, y: 140, w: 5600, text: 'HUONG DAN', h: 640 },
+      { id: 712, depth: 20012, x: 6700, y: 1200, w: 3000, text: '10 TRAN DAU', h: 240 },
+      { id: 713, depth: 20013, x: 750, y: 1340, w: 2000, text: 'DOI THU', h: 240 },
+      { id: 714, depth: 20014, x: 14200, y: 1340, w: 1600, text: 'BAN', h: 240 },
+      { id: 715, depth: 20015, x: 2500, y: 1860, w: 11000, text: 'DI CHUYEN: MUI TEN | NHAY: MUI TEN LEN | SUT: SPACE', h: 250 },
+      { id: 716, depth: 20016, x: 3100, y: 2420, w: 9800, text: 'SUT TRUNG VAT PHAM DE KICH HOAT HIEU UNG:', h: 250 }
     ];
     for (const h of instHdrs) {
       chunks.push(makeTag(37, buildShopEditText(h.id, [0, h.w, 0, h.h + 140], h.text, h.h, [255, 255, 255, 255])));
@@ -260,7 +266,7 @@ while (p2 < data.length) {
   }
   if (code === 1 && frame === 5) {
     // Clean up Instructions header overlays when entering Frame 5 (menu)
-    for (let d = 900; d <= 906; d++) {
+    for (const d of [20000, 20001, 20002, 20011, 20012, 20013, 20014, 20015, 20016]) {
       const rm = Buffer.alloc(2); rm.writeUInt16LE(d, 0);
       chunks.push(makeTag(28, rm));
     }
