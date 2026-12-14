@@ -535,25 +535,25 @@ window.SwfModder = (() => {
   }
 
   const VLEAGUE_TEAMS = [
-    { name: 'Cong An Ha Noi', skill: 10, pattern: 'sleeves', c1: 'red', c2: 'yellow', chant: 'CAHN Vo Dich!' },
+    { name: 'CA Ha Noi', skill: 10, pattern: 'sleeves', c1: 'red', c2: 'yellow', chant: 'CAHN Vo Dich!' },
     { name: 'Nam Dinh', skill: 9, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Thep Xanh Nam Dinh!' },
-    { name: 'The Cong Viettel', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Con Loc Do!' },
+    { name: 'Viettel', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Con Loc Do!' },
     { name: 'Ha Noi FC', skill: 9, pattern: 'sleeves', c1: 'claret', c2: 'yellow', chant: 'Ha Noi Niem Tin!' },
     { name: 'Hai Phong', skill: 8, pattern: 'stripe', c1: 'red', c2: 'white', chant: 'Chao Lua Lach Tray!' },
-    { name: 'Hoang Anh Gia Lai', skill: 8, pattern: 'sleeves', c1: 'white', c2: 'blue', chant: 'HAGL Pho Nui!' },
-    { name: 'Hong Linh Ha Tinh', skill: 7, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Nui Hong Song La!' },
-    { name: 'Song Lam Nghe An', skill: 7, pattern: 'plain', c1: 'yellow', c2: 'blue', chant: 'Xu Nghe Quyet Thang!' },
-    { name: 'Dong A Thanh Hoa', skill: 8, pattern: 'sleeves', c1: 'yellow', c2: 'black', chant: 'Xu Thanh Chien Thang!' },
+    { name: 'HAGL', skill: 8, pattern: 'sleeves', c1: 'white', c2: 'blue', chant: 'HAGL Pho Nui!' },
+    { name: 'Ha Tinh', skill: 7, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Nui Hong Song La!' },
+    { name: 'SLNA', skill: 7, pattern: 'plain', c1: 'yellow', c2: 'blue', chant: 'Xu Nghe Quyet Thang!' },
+    { name: 'Thanh Hoa', skill: 8, pattern: 'sleeves', c1: 'yellow', c2: 'black', chant: 'Xu Thanh Chien Thang!' },
     { name: 'SHB Da Nang', skill: 7, pattern: 'plain', c1: 'orange', c2: 'black', chant: 'Song Han Ruc Lua!' },
     { name: 'Binh Duong', skill: 8, pattern: 'sleeves', c1: 'blue', c2: 'white', chant: 'Dat Thu Quyet Thang!' },
-    { name: 'TP Ho Chi Minh', skill: 7, pattern: 'halves', c1: 'red', c2: 'blue', chant: 'Chien Ham Do!' },
+    { name: 'TP HCM', skill: 7, pattern: 'halves', c1: 'red', c2: 'blue', chant: 'Chien Ham Do!' },
     { name: 'Quang Nam', skill: 6, pattern: 'plain', c1: 'green', c2: 'yellow', chant: 'Quang Nam Tien Len!' },
-    { name: 'Ninh Binh FC', skill: 7, pattern: 'sleeves', c1: 'green', c2: 'white', chant: 'Co Do Hoa Lu!' },
+    { name: 'Ninh Binh', skill: 7, pattern: 'sleeves', c1: 'green', c2: 'white', chant: 'Co Do Hoa Lu!' },
     { name: 'Binh Dinh', skill: 7, pattern: 'sleeves', c1: 'orange', c2: 'white', chant: 'Dat Vo Quyet Thang!' },
     { name: 'PVF-CAND', skill: 6, pattern: 'stripe', c1: 'red', c2: 'black', chant: 'Suc Tre PVF!' },
     { name: 'Khanh Hoa', skill: 5, pattern: 'plain', c1: 'skyblue', c2: 'white', chant: 'Pho Bien Khanh Hoa!' },
     { name: 'Long An', skill: 5, pattern: 'hoops', c1: 'red', c2: 'white', chant: 'Long An Co Len!' },
-    { name: 'Ba Ria Vung Tau', skill: 5, pattern: 'halves', c1: 'yellow', c2: 'blue', chant: 'Ospreys Vung Tau!' },
+    { name: 'BR-VT', skill: 5, pattern: 'halves', c1: 'yellow', c2: 'blue', chant: 'Ospreys Vung Tau!' },
     { name: 'Dong Thap', skill: 5, pattern: 'sleeves', c1: 'yellow', c2: 'green', chant: 'Dat Sen Hong!' }
   ];
 
