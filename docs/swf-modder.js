@@ -524,7 +524,78 @@ window.SwfModder = (() => {
     { name: 'Dong Thap', skill: 5, pattern: 'sleeves', c1: 'yellow', c2: 'green', chant: 'Dat Sen Hong!' }
   ];
 
-  async function applyVLeaguePreset(swfBytes, startYear = new Date().getFullYear()) {
+  const LEAGUE_PRESETS = {
+    vleague: VLEAGUE_TEAMS,
+    worldcup: [
+      { name: 'Vietnam', skill: 9, pattern: 'plain', c1: 'red', c2: 'yellow', chant: 'Viet Nam Vo Dich!' },
+      { name: 'Brazil', skill: 10, pattern: 'sleeves', c1: 'yellow', c2: 'green', chant: 'Samba Football!' },
+      { name: 'Argentina', skill: 10, pattern: 'stripe', c1: 'skyblue', c2: 'white', chant: 'Vamos Argentina!' },
+      { name: 'France', skill: 10, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Allez les Bleus!' },
+      { name: 'England', skill: 9, pattern: 'plain', c1: 'white', c2: 'red', chant: 'Three Lions!' },
+      { name: 'Spain', skill: 10, pattern: 'sleeves', c1: 'red', c2: 'yellow', chant: 'La Roja!' },
+      { name: 'Germany', skill: 9, pattern: 'plain', c1: 'white', c2: 'black', chant: 'Die Mannschaft!' },
+      { name: 'Portugal', skill: 9, pattern: 'halves', c1: 'red', c2: 'green', chant: 'Forca Portugal!' },
+      { name: 'Japan', skill: 8, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Samurai Blue!' },
+      { name: 'South Korea', skill: 8, pattern: 'plain', c1: 'red', c2: 'black', chant: 'Taegeuk Warriors!' },
+      { name: 'Italy', skill: 9, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Forza Azzurri!' },
+      { name: 'Holland', skill: 9, pattern: 'plain', c1: 'orange', c2: 'black', chant: 'Hup Holland!' },
+      { name: 'Croatia', skill: 8, pattern: 'halves', c1: 'red', c2: 'white', chant: 'Vatreni!' },
+      { name: 'Belgium', skill: 8, pattern: 'plain', c1: 'red', c2: 'yellow', chant: 'Red Devils!' },
+      { name: 'Uruguay', skill: 8, pattern: 'plain', c1: 'skyblue', c2: 'black', chant: 'La Celeste!' },
+      { name: 'Colombia', skill: 8, pattern: 'plain', c1: 'yellow', c2: 'blue', chant: 'Los Cafeteros!' },
+      { name: 'Morocco', skill: 8, pattern: 'plain', c1: 'red', c2: 'green', chant: 'Atlas Lions!' },
+      { name: 'USA', skill: 7, pattern: 'stripe', c1: 'white', c2: 'blue', chant: 'USA! USA!' },
+      { name: 'Thailand', skill: 6, pattern: 'plain', c1: 'darkblue', c2: 'red', chant: 'War Elephants!' },
+      { name: 'Indonesia', skill: 6, pattern: 'halves', c1: 'red', c2: 'white', chant: 'Garuda!' }
+    ],
+    ucl: [
+      { name: 'Real Madrid', skill: 10, pattern: 'plain', c1: 'white', c2: 'yellow', chant: 'Hala Madrid!' },
+      { name: 'Barcelona', skill: 10, pattern: 'stripe', c1: 'blue', c2: 'claret', chant: 'Visca el Barca!' },
+      { name: 'Man City', skill: 10, pattern: 'plain', c1: 'skyblue', c2: 'white', chant: 'Blue Moon!' },
+      { name: 'Bayern Munich', skill: 10, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Mia San Mia!' },
+      { name: 'Liverpool', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'You Never Walk Alone!' },
+      { name: 'PSG', skill: 9, pattern: 'stripe', c1: 'darkblue', c2: 'red', chant: 'Ici c est Paris!' },
+      { name: 'Arsenal', skill: 9, pattern: 'sleeves', c1: 'red', c2: 'white', chant: 'COYG!' },
+      { name: 'Inter Milan', skill: 9, pattern: 'stripe', c1: 'blue', c2: 'black', chant: 'Forza Inter!' },
+      { name: 'AC Milan', skill: 8, pattern: 'stripe', c1: 'red', c2: 'black', chant: 'Forza Milan!' },
+      { name: 'Juventus', skill: 8, pattern: 'stripe', c1: 'white', c2: 'black', chant: 'Fino Alla Fine!' },
+      { name: 'Atletico Madrid', skill: 9, pattern: 'stripe', c1: 'red', c2: 'white', chant: 'Aupa Atleti!' },
+      { name: 'Dortmund', skill: 8, pattern: 'plain', c1: 'yellow', c2: 'black', chant: 'Echte Liebe!' },
+      { name: 'Chelsea', skill: 8, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Keep The Blue Flag Flying!' },
+      { name: 'Man Utd', skill: 8, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Glory Glory Man Utd!' },
+      { name: 'Leverkusen', skill: 8, pattern: 'plain', c1: 'black', c2: 'red', chant: 'Werkself!' },
+      { name: 'Napoli', skill: 8, pattern: 'plain', c1: 'skyblue', c2: 'white', chant: 'Forza Napoli!' },
+      { name: 'Porto', skill: 7, pattern: 'stripe', c1: 'blue', c2: 'white', chant: 'Somos Porto!' },
+      { name: 'Benfica', skill: 7, pattern: 'plain', c1: 'red', c2: 'white', chant: 'E Pluribus Unum!' },
+      { name: 'Ajax', skill: 7, pattern: 'stripe', c1: 'white', c2: 'red', chant: 'AFC Ajax!' },
+      { name: 'Sporting CP', skill: 7, pattern: 'hoops', c1: 'green', c2: 'white', chant: 'Esforco Dedicacao!' }
+    ],
+    epl: [
+      { name: 'Arsenal', skill: 9, pattern: 'sleeves', c1: 'red', c2: 'white', chant: 'We won the league at White Hart Lane!' },
+      { name: 'Aston Villa', skill: 5, pattern: 'sleeves', c1: 'claret', c2: 'skyblue', chant: 'Up the Villa!' },
+      { name: 'Blackburn', skill: 4, pattern: 'halves', c1: 'white', c2: 'blue', chant: 'Rovers!' },
+      { name: 'Bolton', skill: 4, pattern: 'plain', c1: 'white', c2: 'blue', chant: 'Wanderers!' },
+      { name: 'Chelsea', skill: 10, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Blue is the colour!' },
+      { name: 'Everton', skill: 6, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Toffees!' },
+      { name: 'Fulham', skill: 6, pattern: 'plain', c1: 'white', c2: 'black', chant: 'Cottagers!' },
+      { name: 'Liverpool', skill: 8, pattern: 'plain', c1: 'red', c2: 'white', chant: 'YNWA!' },
+      { name: 'Man City', skill: 8, pattern: 'plain', c1: 'skyblue', c2: 'white', chant: 'Blue Moon!' },
+      { name: 'Man Utd', skill: 10, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Red Devils!' },
+      { name: 'Newcastle', skill: 6, pattern: 'stripe', c1: 'black', c2: 'white', chant: 'Toon Army!' },
+      { name: 'Norwich', skill: 4, pattern: 'plain', c1: 'yellow', c2: 'green', chant: 'Canaries!' },
+      { name: 'QPR', skill: 4, pattern: 'hoops', c1: 'blue', c2: 'white', chant: 'Super Hoops!' },
+      { name: 'Stoke City', skill: 5, pattern: 'stripe', c1: 'red', c2: 'white', chant: 'Potters!' },
+      { name: 'Sunderland', skill: 5, pattern: 'stripe', c1: 'red', c2: 'white', chant: 'Black Cats!' },
+      { name: 'Swansea', skill: 4, pattern: 'plain', c1: 'white', c2: 'black', chant: 'Swans!' },
+      { name: 'Tottenham', skill: 8, pattern: 'plain', c1: 'white', c2: 'darkblue', chant: 'COYS!' },
+      { name: 'West Brom', skill: 5, pattern: 'stripe', c1: 'darkblue', c2: 'white', chant: 'Baggies!' },
+      { name: 'Wigan', skill: 4, pattern: 'stripe', c1: 'blue', c2: 'white', chant: 'Latics!' },
+      { name: 'Wolves', skill: 5, pattern: 'plain', c1: 'orange', c2: 'black', chant: 'Wolves!' }
+    ]
+  };
+
+  async function applyLeaguePreset(swfBytes, presetId = 'vleague', startYear = new Date().getFullYear()) {
+    const preset = LEAGUE_PRESETS[presetId] || VLEAGUE_TEAMS;
     const ctx = await readAbcContext(swfBytes);
     const teams = parseTeamsFromCtx(ctx);
     const abc = new Uint8Array(ctx.abc);
@@ -541,7 +612,7 @@ window.SwfModder = (() => {
 
     for (let i = 0; i < Math.min(20, teams.length); i++) {
       const t = teams[i];
-      const v = VLEAGUE_TEAMS[i];
+      const v = preset[i];
       abc[t.skillOff] = v.skill;
       setStr(t.strIdxOffs[0], v.pattern);
       setStr(t.strIdxOffs[2], v.c1);
@@ -576,5 +647,54 @@ window.SwfModder = (() => {
     return writeSwfWithAbc(ctx, newAbc);
   }
 
-  return { getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage, replaceTeamHead, getSchedule, saveSchedule, bulkShiftScheduleYear, applyVLeaguePreset };
+  // Ruffle SharedObject (localStorage) Leaderboard / Score Editor
+  function findSolKey() {
+    for (const k of Object.keys(localStorage)) {
+      if (k.includes('kChampSportsHeadsSoccer4')) return k;
+    }
+    return null;
+  }
+
+  function readSolNumericFields() {
+    const key = findSolKey();
+    if (!key) return { key: null, fields: [] };
+    const b64 = localStorage.getItem(key);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dv = new DataView(bytes.buffer);
+    const fields = [];
+    // Scan for AMF0 Number properties: [len_hi, len_lo, ...asciiName, 0x00 (Number), 8-byte double]
+    const targets = ['points', 'gols', 'aggols', 'upgradePoints', 'round', 'won', 'drawn', 'lost', 'played'];
+    for (const name of targets) {
+      const nb = te.encode(name);
+      const pat = new Uint8Array(2 + nb.length + 1);
+      pat[0] = 0; pat[1] = nb.length; pat.set(nb, 2); pat[2 + nb.length] = 0x00;
+      let off = -1;
+      while ((off = indexOfBytes(bytes, pat, off + 1)) !== -1) {
+        const valOff = off + pat.length;
+        if (valOff + 8 <= bytes.length) {
+          fields.push({ name, valOff, value: dv.getFloat64(valOff, false) });
+        }
+      }
+    }
+    return { key, bytes, fields };
+  }
+
+  function writeSolNumericField(valOff, newVal) {
+    const { key, bytes } = readSolNumericFields();
+    if (!key) throw new Error('Chưa có file Save! Hãy vào NEW GAME trước.');
+    const dv = new DataView(bytes.buffer);
+    dv.setFloat64(valOff, Number(newVal), false);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    localStorage.setItem(key, btoa(bin));
+  }
+
+  return {
+    getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage,
+    replaceTeamHead, getSchedule, saveSchedule, bulkShiftScheduleYear,
+    applyVLeaguePreset: (b, y) => applyLeaguePreset(b, 'vleague', y),
+    applyLeaguePreset, readSolNumericFields, writeSolNumericField
+  };
 })();

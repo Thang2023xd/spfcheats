@@ -162,7 +162,14 @@
       <option value="vi">Tiếng Việt</option>
     </select>
     <button id="btn-ezwin" class="danger" title="Bot đứng im + Trận 10s + Bật Autoplay">Chế độ Bot Tự Thua (Auto-Win)</button>
-    <button id="btn-vleague" class="primary" style="background:#b91c1c;border-color:#dc2626;" title="Đổi cả 20 đội sang V-League + màu áo + năm hiện tại">Giải V-League (1-Click)</button>
+    <select id="league-preset">
+      <option value="vleague">Giải: V-League (VN)</option>
+      <option value="worldcup">Giải: World Cup (ĐTQG)</option>
+      <option value="ucl">Giải: Champions League</option>
+      <option value="epl">Giải: Premier League (Gốc)</option>
+    </select>
+    <button id="btn-apply-league" class="primary" style="background:#b91c1c;border-color:#dc2626;">Áp dụng Giải (1-Click)</button>
+    <button id="btn-lb" class="primary">Sửa Score BXH</button>
     <button id="btn-pad">Tay cầm ĐT</button>
     <button id="btn-1v1">Tay cầm: 1P</button>
     <button id="btn-download" class="primary">Tải SWF đã mod</button>
@@ -286,6 +293,15 @@
     <div id="s-matches" class="grid"></div>
   </div>
 
+  <!-- Panel Sửa Score Leaderboard / Save -->
+  <div id="lb-panel" class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <b>Sửa Score trên Leaderboard / BXH (Save localStorage)</b>
+      <span id="lb-status" style="font-size:12px;color:#38bdf8"></span>
+    </div>
+    <div id="lb-fields" class="grid"></div>
+  </div>
+
   <div id="player-wrap">
     <div id="ruffle-mount" style="width:100%;height:100%;"></div>
   </div>
@@ -322,7 +338,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=4"></script>
+  <script src="swf-modder.js?v=5"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -666,23 +682,58 @@
 
     document.getElementById('s-bulk-year').value = String(new Date().getFullYear());
 
-    document.getElementById('btn-vleague').addEventListener('click', async () => {
+    document.getElementById('btn-apply-league').addEventListener('click', async () => {
       const ls = document.getElementById('lang-status');
+      const preset = document.getElementById('league-preset').value;
       try {
-        ls.textContent = 'Đang chuyển sang V-League...';
+        ls.textContent = 'Đang chuyển giải...';
         const bytes = await ensureSwfBytes(modeSel.value);
         const realYear = new Date().getFullYear();
-        currentSwfBytes = await window.SwfModder.applyVLeaguePreset(bytes, realYear);
+        currentSwfBytes = await window.SwfModder.applyLeaguePreset(bytes, preset, realYear);
         clearGameSave();
         if (teamsData.length > 0) await fetchTeams();
         if (schedData.length > 0) {
           schedData = await window.SwfModder.getSchedule(currentSwfBytes);
           refreshSchedDayList();
         }
-        ls.textContent = `Đã chuyển 20 đội sang V-League (${realYear}/${realYear + 1})! Bấm NEW GAME để chơi.`;
+        ls.textContent = `Đã đổi sang giải ${preset.toUpperCase()} (${realYear}/${realYear + 1})! Bấm NEW GAME để chơi.`;
         player.load({ data: currentSwfBytes });
       } catch (err) {
         ls.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('btn-lb').addEventListener('click', () => {
+      teamPanel.classList.remove('open');
+      modPanel.classList.remove('open');
+      schedPanel.classList.remove('open');
+      const lbPanel = document.getElementById('lb-panel');
+      lbPanel.classList.toggle('open');
+      if (lbPanel.classList.contains('open')) {
+        const lbStatus = document.getElementById('lb-status');
+        const lbFields = document.getElementById('lb-fields');
+        const { key, fields } = window.SwfModder.readSolNumericFields();
+        if (!key || fields.length === 0) {
+          lbStatus.textContent = 'Chưa có Save! Hãy bấm NEW GAME & đá/chọn đội trước.';
+          lbFields.innerHTML = '';
+          return;
+        }
+        lbStatus.textContent = `Tìm thấy ${fields.length} chỉ số (bấm Lưu để ghi thẳng vào Save)`;
+        lbFields.innerHTML = fields.slice(0, 24).map((f, i) => `
+          <div style="background:#0f172a;padding:6px;border-radius:6px;display:flex;gap:6px;align-items:center;">
+            <span style="font-size:12px;color:#94a3b8;min-width:75px;">${f.name} #${i + 1}</span>
+            <input type="number" class="lb-val" data-off="${f.valOff}" value="${f.value}" style="width:80px;" />
+            <button class="primary lb-save" data-idx="${i}">Lưu</button>
+          </div>
+        `).join('');
+        lbFields.querySelectorAll('.lb-save').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const inp = lbFields.querySelectorAll('.lb-val')[Number(btn.dataset.idx)];
+            window.SwfModder.writeSolNumericField(Number(inp.dataset.off), Number(inp.value));
+            lbStatus.textContent = 'Đã lưu Score! Đang tải lại game...';
+            player.load({ data: currentSwfBytes });
+          });
+        });
       }
     });
 
