@@ -635,28 +635,6 @@ window.SwfModder = (() => {
       { name: 'Empoli', skill: 5, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Forza Empoli!' },
       { name: 'Monza', skill: 5, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Forza Monza!' },
       { name: 'Venezia', skill: 5, pattern: 'plain', c1: 'orange', c2: 'green', chant: 'Forza Venezia!' }
-    ],
-    legends: [
-      { name: 'Brazil 70', skill: 10, pattern: 'sleeves', c1: 'yellow', c2: 'green', chant: 'Pele!' },
-      { name: 'Argentina 86', skill: 10, pattern: 'stripe', c1: 'skyblue', c2: 'white', chant: 'Maradona!' },
-      { name: 'France 98', skill: 10, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Zidane!' },
-      { name: 'Italy 82', skill: 9, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Rossi!' },
-      { name: 'Holland 88', skill: 9, pattern: 'plain', c1: 'orange', c2: 'black', chant: 'Van Basten!' },
-      { name: 'Spain 10', skill: 10, pattern: 'sleeves', c1: 'red', c2: 'yellow', chant: 'Iniesta!' },
-      { name: 'Germany 14', skill: 9, pattern: 'plain', c1: 'white', c2: 'black', chant: 'Lahm!' },
-      { name: 'England 66', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Bobby Moore!' },
-      { name: 'Portugal 16', skill: 9, pattern: 'halves', c1: 'red', c2: 'green', chant: 'Cristiano!' },
-      { name: 'Vietnam 18', skill: 9, pattern: 'plain', c1: 'red', c2: 'yellow', chant: 'Thuong Chau!' },
-      { name: 'Man Utd 99', skill: 10, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Treble 99!' },
-      { name: 'Arsenal 04', skill: 10, pattern: 'sleeves', c1: 'red', c2: 'white', chant: 'Invincibles!' },
-      { name: 'Barca 09', skill: 10, pattern: 'stripe', c1: 'blue', c2: 'claret', chant: 'Tiki Taka!' },
-      { name: 'Real Madrid 17', skill: 10, pattern: 'plain', c1: 'white', c2: 'yellow', chant: 'Three-peat!' },
-      { name: 'Milan 89', skill: 9, pattern: 'stripe', c1: 'red', c2: 'black', chant: 'Sacchi Milan!' },
-      { name: 'Liverpool 05', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Istanbul 05!' },
-      { name: 'Ajax 95', skill: 9, pattern: 'stripe', c1: 'white', c2: 'red', chant: 'Van Gaal Ajax!' },
-      { name: 'Inter 10', skill: 9, pattern: 'stripe', c1: 'blue', c2: 'black', chant: 'Triplete!' },
-      { name: 'Bayern 13', skill: 9, pattern: 'plain', c1: 'red', c2: 'white', chant: 'Robbery!' },
-      { name: 'Chelsea 12', skill: 9, pattern: 'plain', c1: 'blue', c2: 'white', chant: 'Drogba!' }
     ]
   };
 
