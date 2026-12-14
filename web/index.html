@@ -246,7 +246,8 @@
     <div class="grid">
       <label class="field">Thời gian mỗi trận (giây)
         <select id="m-time">
-          <option value="5">5 giây (Siêu nhanh)</option>
+          <option value="2">2 giây (Siêu tốc)</option>
+          <option value="5">5 giây</option>
           <option value="10">10 giây</option>
           <option value="15">15 giây</option>
           <option value="30">30 giây</option>
@@ -264,6 +265,11 @@
       <div class="field" style="justify-content:flex-end;">
         <button id="btn-save-mods" class="primary">Áp dụng Mod & Chơi</button>
       </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#0f172a;padding:6px 10px;border-radius:8px;border:1px solid #334155;">
+      <span style="font-size:12px;color:#94a3b8;">Nhảy tới ngày/vòng (1–61):</span>
+      <input id="m-round" type="number" min="1" max="61" value="60" style="width:80px;" />
+      <button id="btn-jump-round" class="primary">Nhảy Vòng (Bấm CONTINUE)</button>
     </div>
   </div>
 
@@ -330,7 +336,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=10"></script>
+  <script src="swf-modder.js?v=11"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -420,16 +426,12 @@
         let tick = 0;
         autoplayTimer = setInterval(() => {
           tick++;
-          // First 1.4s (tick 1..14): sprint right from spawn to midfield where the ball drops.
-          // After that: 1.0s forward + kick, 0.4s slight step back so player stays at midfield.
-          const phase = tick <= 14 ? 0 : ((tick - 15) % 14);
-          const goRight = phase < 10;
-          const goLeft = phase >= 10;
-          sendKey('ArrowRight', 'ArrowRight', 39, goRight);
-          sendKey('ArrowLeft', 'ArrowLeft', 37, goLeft);
-          sendKey('ArrowUp', 'ArrowUp', 38, phase === 7);
-          sendKey(' ', 'Space', 32, goRight && (tick % 2 === 0));
-        }, 100);
+          // Sprint straight right & kick repeatedly to score fast on frozen bot
+          sendKey('ArrowLeft', 'ArrowLeft', 37, false);
+          sendKey('ArrowRight', 'ArrowRight', 39, true);
+          sendKey('ArrowUp', 'ArrowUp', 38, false);
+          sendKey(' ', 'Space', 32, (tick % 2 === 0));
+        }, 80);
       } else {
         btn.textContent = 'Autoplay: TẮT';
         btn.classList.remove('active');
@@ -836,8 +838,19 @@
     });
 
     document.getElementById('btn-ezwin').addEventListener('click', async () => {
-      await applyMods(10, true);
+      await applyMods(2, true);
       setAutoplay(true);
+    });
+
+    document.getElementById('btn-jump-round').addEventListener('click', () => {
+      try {
+        const r = Number(document.getElementById('m-round').value);
+        window.SwfModder.jumpToRound(r);
+        modStatusEl.textContent = `Đã nhảy tới vòng/ngày ${r}! Bấm CHOI TIEP (CONTINUE) để đá ngay.`;
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        modStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
     });
 
     document.getElementById('lang-sel').addEventListener('change', async (e) => {

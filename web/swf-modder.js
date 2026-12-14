@@ -847,11 +847,31 @@ window.SwfModder = (() => {
     return deflateSwf(ver, concatU8(chunks));
   }
 
+  function jumpToRound(roundNum) {
+    const key = findSolKey();
+    if (!key) throw new Error('Chưa có file Save! Hãy vào NEW GAME và chọn đội trước.');
+    const b64 = localStorage.getItem(key);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dv = new DataView(bytes.buffer);
+    const nb = te.encode('round');
+    const pat = new Uint8Array(2 + nb.length + 1);
+    pat[0] = 0; pat[1] = nb.length; pat.set(nb, 2); pat[2 + nb.length] = 0x00;
+    const off = indexOfBytes(bytes, pat);
+    if (off === -1) throw new Error('Không tìm thấy biến round trong Save! Hãy đá qua 1 trận hoặc lưu game trước.');
+    const valOff = off + pat.length;
+    dv.setFloat64(valOff, Math.max(0, Math.min(60, (roundNum | 0) - 1)), false);
+    let outBin = '';
+    for (let i = 0; i < bytes.length; i++) outBin += String.fromCharCode(bytes[i]);
+    localStorage.setItem(key, btoa(outBin));
+  }
+
   return {
     getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage,
     replaceTeamHead, replaceAllTeamHeads, getSchedule, saveSchedule, bulkShiftScheduleYear,
     applyVLeaguePreset: (b, y) => applyLeaguePreset(b, 'vleague', y),
     applyLeaguePreset, getPresetTeams: (id) => LEAGUE_PRESETS[id] || VLEAGUE_TEAMS,
-    readSolNumericFields, writeSolNumericField
+    jumpToRound
   };
 })();
