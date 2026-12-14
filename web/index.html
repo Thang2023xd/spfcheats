@@ -335,7 +335,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=13"></script>
+  <script src="swf-modder.js?v=14"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -884,20 +884,24 @@
           modStatusEl.textContent = 'Vòng phải từ 1 đến 61.';
           return;
         }
-        const bytes = currentSwfBytes || await ensureSwfBytes(modeSel.value);
-        modStatusEl.textContent = 'Đang ghi save & reload...';
-        // 1) Unload first → flush OLD SharedObject to localStorage
-        if (player) {
-          try { player.remove(); } catch (_) {}
-          player = null;
+        if (!player) {
+          modStatusEl.textContent = 'Game chưa load. Đợi Ruffle xong rồi thử lại.';
+          return;
         }
-        mount.innerHTML = '';
-        await new Promise((res) => setTimeout(res, 50));
-        // 2) Patch round AFTER flush so it is not overwritten
-        const info = window.SwfModder.jumpToRound(r);
-        // 3) Fresh load reads the patched save
-        const ok = await remountPlayerWithBytes(bytes);
-        if (!ok) return;
+        const bytes = currentSwfBytes || await ensureSwfBytes(modeSel.value);
+        // Copy: Ruffle may detach/transfer the ArrayBuffer on load
+        const swfCopy = bytes.slice();
+        setAutoplay(false);
+        modStatusEl.textContent = 'Đang ghi save & reload...';
+
+        // Avoid player.remove() — it panics Ruffle WASM. Beat SharedObject flush by:
+        // patch → load (flush may overwrite) → re-patch → load again (reads patched save).
+        let info = window.SwfModder.jumpToRound(r);
+        await Promise.resolve(player.load({ data: swfCopy.slice() }));
+        await new Promise((res) => setTimeout(res, 80));
+        info = window.SwfModder.jumpToRound(r);
+        await Promise.resolve(player.load({ data: swfCopy.slice() }));
+
         modStatusEl.textContent = `Đã nhảy ngày ${info.oldRound} → ${info.newRound}. Bấm CHOI TIEP (CONTINUE) — đừng NEW GAME.`;
       } catch (err) {
         modStatusEl.textContent = 'Lỗi: ' + err.message;

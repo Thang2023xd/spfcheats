@@ -851,6 +851,7 @@ window.SwfModder = (() => {
     const key = findSolKey();
     if (!key) throw new Error('Chưa có file Save! Hãy vào NEW GAME và chọn đội trước.');
     const b64 = localStorage.getItem(key);
+    if (!b64) throw new Error('Save trống / không đọc được.');
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -859,10 +860,28 @@ window.SwfModder = (() => {
     // AMF0 property: u16be nameLen + name + type 0x00 (Number) + float64be
     const pat = new Uint8Array(2 + nb.length + 1);
     pat[0] = 0; pat[1] = nb.length; pat.set(nb, 2); pat[2 + nb.length] = 0x00;
-    const off = indexOfBytes(bytes, pat);
-    if (off === -1) throw new Error('Không tìm thấy biến round trong Save! Hãy đá qua 1 trận hoặc lưu game trước.');
-    const valOff = off + pat.length;
-    const oldVal = dv.getFloat64(valOff, false);
+
+    // Prefer a sane existing round (0..60). Skip false-positive hits that would corrupt SOL.
+    let valOff = -1;
+    let oldVal = NaN;
+    let searchFrom = 0;
+    while (true) {
+      const off = indexOfBytes(bytes, pat, searchFrom);
+      if (off === -1) break;
+      const candOff = off + pat.length;
+      if (candOff + 8 > bytes.length) break;
+      const cand = dv.getFloat64(candOff, false);
+      if (Number.isFinite(cand) && cand >= 0 && cand <= 60 && Number.isInteger(cand)) {
+        valOff = candOff;
+        oldVal = cand;
+        break;
+      }
+      searchFrom = off + 1;
+    }
+    if (valOff === -1) {
+      throw new Error('Không tìm thấy biến round trong Save! Hãy đá qua 1 trận rồi bấm CONTINUE/lưu trước.');
+    }
+
     const newVal = Math.max(0, Math.min(60, (roundNum | 0) - 1));
     dv.setFloat64(valOff, newVal, false);
     let outBin = '';
