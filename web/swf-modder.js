@@ -455,5 +455,51 @@ window.SwfModder = (() => {
     return writeSwfWithAbc(ctx, newAbc);
   }
 
-  return { getTeams, saveTeamEdit, getMods, saveMods, applyLanguage, replaceTeamHead, getSchedule, saveSchedule };
+  async function bulkRenameTeams(swfBytes, entries) {
+    const ctx = await readAbcContext(swfBytes);
+    const teams = parseTeamsFromCtx(ctx);
+    const newStrs = ctx.strs.slice();
+    for (const e of entries) {
+      let t = null;
+      if (typeof e.index === 'number') t = teams[e.index];
+      else if (e.oldName) t = teams.find(x => x.name.toLowerCase() === e.oldName.toLowerCase());
+      if (t && e.newName && e.newName.trim()) {
+        newStrs[t.strIdxOffs[1].idx] = e.newName.trim();
+      }
+    }
+    const poolChunks = [encodeU30(newStrs.length)];
+    for (let i = 1; i < newStrs.length; i++) {
+      const b = te.encode(newStrs[i]);
+      poolChunks.push(encodeU30(b.length), b);
+    }
+    const newPool = concatU8(poolChunks);
+    const newAbc = concatU8([ctx.abc.subarray(0, ctx.strPoolStart), newPool, ctx.abc.subarray(ctx.strPoolEnd)]);
+    return writeSwfWithAbc(ctx, newAbc);
+  }
+
+  async function bulkShiftScheduleYear(swfBytes, startYear) {
+    const ctx = await readAbcContext(swfBytes);
+    const newStrs = ctx.strs.slice();
+    let baseYear = null;
+    for (let i = 1; i < newStrs.length; i++) {
+      const m = newStrs[i].match(FIXTURE_RE);
+      if (m) {
+        const parts = m[1].split(' ');
+        const y = Number(parts[2]);
+        if (baseYear === null) baseYear = y;
+        const shifted = startYear + (y - baseYear);
+        newStrs[i] = `${parts[0]} ${parts[1]} ${shifted} ${m[2]}`;
+      }
+    }
+    const poolChunks = [encodeU30(newStrs.length)];
+    for (let i = 1; i < newStrs.length; i++) {
+      const b = te.encode(newStrs[i]);
+      poolChunks.push(encodeU30(b.length), b);
+    }
+    const newPool = concatU8(poolChunks);
+    const newAbc = concatU8([ctx.abc.subarray(0, ctx.strPoolStart), newPool, ctx.abc.subarray(ctx.strPoolEnd)]);
+    return writeSwfWithAbc(ctx, newAbc);
+  }
+
+  return { getTeams, saveTeamEdit, bulkRenameTeams, getMods, saveMods, applyLanguage, replaceTeamHead, getSchedule, saveSchedule, bulkShiftScheduleYear };
 })();
