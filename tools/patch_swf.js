@@ -119,6 +119,29 @@ function buildCopyrightEditText(charId, text) {
   return Buffer.concat([idBuf, bounds, flags, font, color, varName, initText]);
 }
 
+function buildShopEditText(charId, boundsRect, text, heightTwips, rgba) {
+  const idBuf = Buffer.alloc(2); idBuf.writeUInt16LE(charId, 0);
+  const bounds = buildRect(...boundsRect);
+  const flags = Buffer.from([0x8d, 0x11]); // HasText|ReadOnly|HasTextColor|HasFont + NoSelect|UseOutlines
+  const font = Buffer.alloc(4); font.writeUInt16LE(14, 0); font.writeUInt16LE(heightTwips, 2);
+  const color = Buffer.from(rgba);
+  const varName = Buffer.from([0]);
+  const initText = Buffer.from(text + '\0', 'utf8');
+  return Buffer.concat([idBuf, bounds, flags, font, color, varName, initText]);
+}
+
+const SHOP_VI_LABELS = {
+  468: { bounds: [694, 2800, 43, 400], text: 'TIEN DOI', h: 300, color: [0, 0, 0, 255] },
+  475: { bounds: [687, 2900, 52, 420], text: 'KHUNG NHO', h: 300, color: [255, 255, 255, 255] },
+  478: { bounds: [678, 2600, 56, 440], text: 'NHAY', h: 300, color: [255, 255, 255, 255] },
+  479: { bounds: [706, 2600, 52, 420], text: 'TOC DO', h: 300, color: [255, 255, 255, 255] },
+  480: { bounds: [704, 2600, 43, 400], text: 'LUI LAI', h: 300, color: [255, 255, 255, 255] },
+  484: { bounds: [706, 2600, 52, 420], text: 'LUC SUT', h: 300, color: [255, 255, 255, 255] },
+  487: { bounds: [704, 2600, 43, 400], text: 'KHONG LO', h: 300, color: [255, 255, 255, 255] },
+  488: { bounds: [696, 2700, 17, 360], text: "(PHIM 'B')", h: 220, color: [255, 255, 255, 255] },
+  489: { bounds: [413, 3000, 241, 1176], text: 'CUA HANG', h: 520, color: [255, 255, 255, 255] }
+};
+
 const nbits2 = data[0] >> 3;
 const hdrEnd = Math.ceil((5 + nbits2 * 4) / 8) + 4;
 const chunks = [data.subarray(0, hdrEnd)];
@@ -132,6 +155,15 @@ while (p2 < data.length) {
   let tlen = th & 0x3F, hs = 2;
   if (tlen === 0x3F) { tlen = data.readUInt32LE(p2 + 2); hs = 6; }
   const body = data.subarray(p2 + hs, p2 + hs + tlen);
+  if (code === 11 && tlen >= 2) {
+    const cid = body.readUInt16LE(0);
+    if (SHOP_VI_LABELS[cid]) {
+      const cfg = SHOP_VI_LABELS[cid];
+      chunks.push(makeTag(37, buildShopEditText(cid, cfg.bounds, cfg.text, cfg.h, cfg.color)));
+      p2 += hs + tlen;
+      continue;
+    }
+  }
   if (code === 1 && frame === 5) {
     // End of frame 5 (menu): place copyright at bottom-left (x=12px=240tw, y=506px=10120tw)
     chunks.push(makeTag(37, buildCopyrightEditText(copyId, 'MOD + VIET HOA')));
