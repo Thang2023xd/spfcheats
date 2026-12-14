@@ -51,9 +51,13 @@ foreach ($f in $files) {
     while ($q.Count -gt 0) {
       $cur = $q.Dequeue()
       $x = $cur[0]; $y = $cur[1]; $r0 = $cur[2]; $g0 = $cur[3]; $b0 = $cur[4]
+      # Protect inner face area so flood-fill never eats into the face/eyes/hair
+      $fdx = ($x - 31.5) / 21.0
+      $fdy = ($y - 31.5) / 22.0
+      if (($fdx*$fdx + $fdy*$fdy) -lt 1.0) { continue }
       $px = $bmp.GetPixel($x, $y)
       $dist = [Math]::Abs([int]$px.R - $r0) + [Math]::Abs([int]$px.G - $g0) + [Math]::Abs([int]$px.B - $b0)
-      if ($dist -lt 95) {
+      if ($dist -lt 28) {
         $bmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(0, 0, 0, 0))
         foreach ($d in @(@(1,0), @(-1,0), @(0,1), @(0,-1))) {
           $nx = $x + $d[0]; $ny = $y + $d[1]
