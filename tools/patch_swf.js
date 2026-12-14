@@ -271,7 +271,7 @@ while (p2 < data.length) {
       chunks.push(makeTag(28, rm));
     }
     // End of frame 5 (menu): place copyright at bottom-left (x=12px=240tw, y=506px=10120tw)
-    chunks.push(makeTag(37, buildCopyrightEditText(copyId, 'MOD + VIET HOA')));
+    chunks.push(makeTag(37, buildCopyrightEditText(copyId, 'MOD BY THANGSTX W/ LLMS')));
     const po = Buffer.alloc(5); po[0] = 0x06; po.writeUInt16LE(copyDepth, 1); po.writeUInt16LE(copyId, 3);
     chunks.push(makeTag(26, Buffer.concat([po, buildMatrix(240, 10120)])));
   }
