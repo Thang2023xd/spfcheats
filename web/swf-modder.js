@@ -127,11 +127,12 @@ window.SwfModder = (() => {
   }
 
   function parseTeamsFromCtx(ctx) {
-    const { abc, strs } = ctx;
+    const { abc, strs, strPoolEnd } = ctx;
     const patterns = new Set(['sleeves', 'halves', 'plain', 'stripe', 'hoops']);
     const teams = [];
-    let q = 226000;
-    while (q < 228500 && teams.length < 20) {
+    // Scan dynamically from after the string pool so string-pool resizing never shifts/cuts off teams
+    let q = strPoolEnd;
+    while (q < abc.length - 30 && teams.length < 20) {
       if (abc[q] === 0x24 && abc[q + 2] === 0x2c) {
         const skillOff = q + 1;
         const skill = abc[skillOff];

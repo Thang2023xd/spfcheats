@@ -330,7 +330,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=9"></script>
+  <script src="swf-modder.js?v=10"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -582,12 +582,12 @@
         try {
           schedStatusEl.textContent = 'Đang đọc lịch...';
           const bytes = await ensureSwfBytes(modeSel.value);
-          if (teamsData.length === 0) await fetchTeams();
+          teamsData = await window.SwfModder.getTeams(bytes);
           const mySel = document.getElementById('s-myteam');
-          if (mySel.options.length <= 1) {
-            mySel.innerHTML = '<option value="0">Tất cả (xem theo ngày)</option>' +
-              teamsData.map(t => `<option value="${t.index + 1}">${t.index + 1}. ${t.name}</option>`).join('');
-          }
+          const prevMy = mySel.value;
+          mySel.innerHTML = '<option value="0">Tất cả (xem theo ngày)</option>' +
+            teamsData.map(t => `<option value="${t.index + 1}">${t.index + 1}. ${t.name}</option>`).join('');
+          if (prevMy) mySel.value = prevMy;
           schedData = await window.SwfModder.getSchedule(bytes);
           refreshSchedDayList();
           schedStatusEl.textContent = '';
