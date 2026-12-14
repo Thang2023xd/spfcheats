@@ -308,19 +308,20 @@ window.SwfModder = (() => {
   }
 
   function buildBitmapShapeTag(shapeId, bmpId) {
-    const scale = Math.round((1000 / 64) * 65536);
+    // 64x64 image -> 68x68 px (-680..680 twips) centered at (0, 0) for clear visibility
+    const scale = Math.round((1360 / 64) * 65536);
     const matBw = createBitWriter();
     matBw.writeBits(1, 1); matBw.writeBits(22, 5); matBw.writeSBits(scale, 22); matBw.writeSBits(scale, 22);
-    matBw.writeBits(0, 1); matBw.writeBits(11, 5); matBw.writeSBits(-500, 11); matBw.writeSBits(-500, 11);
+    matBw.writeBits(0, 1); matBw.writeBits(11, 5); matBw.writeSBits(-680, 11); matBw.writeSBits(-680, 11);
     const matBuf = matBw.toBuffer();
 
     const shapeBw = createBitWriter();
     shapeBw.writeBits(1, 4); shapeBw.writeBits(0, 4);
     shapeBw.writeBits(0, 1); shapeBw.writeBits(0, 1); shapeBw.writeBits(0, 1);
     shapeBw.writeBits(1, 1); shapeBw.writeBits(0, 1); shapeBw.writeBits(1, 1);
-    shapeBw.writeBits(11, 5); shapeBw.writeSBits(-500, 11); shapeBw.writeSBits(-500, 11);
+    shapeBw.writeBits(11, 5); shapeBw.writeSBits(-680, 11); shapeBw.writeSBits(-680, 11);
     shapeBw.writeBits(1, 1);
-    for (const [vert, delta] of [[0, 1000], [1, 1000], [0, -1000], [1, -1000]]) {
+    for (const [vert, delta] of [[0, 1360], [1, 1360], [0, -1360], [1, -1360]]) {
       shapeBw.writeBits(1, 1); shapeBw.writeBits(1, 1); shapeBw.writeBits(10, 4);
       shapeBw.writeBits(0, 1); shapeBw.writeBits(vert, 1); shapeBw.writeSBits(delta, 12);
     }
@@ -332,7 +333,7 @@ window.SwfModder = (() => {
     const fillHdr = new Uint8Array(4);
     fillHdr[0] = 1; fillHdr[1] = 0x41;
     new DataView(fillHdr.buffer).setUint16(2, bmpId, true);
-    return concatU8([idBuf, buildRectBuf(-500, 500, -500, 500), fillHdr, matBuf, new Uint8Array([0]), shapeRecs]);
+    return concatU8([idBuf, buildRectBuf(-680, 680, -680, 680), fillHdr, matBuf, new Uint8Array([0]), shapeRecs]);
   }
 
   function makeSwfTag(code, body) {
