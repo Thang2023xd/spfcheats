@@ -191,6 +191,22 @@ const SHOP_VI_LABELS = {
   459: { bounds: [0, 11000, 0, 320], text: 'Sut Ca Nguoi - Da vang doi thu vao luoi nha', h: 220, color: [255, 255, 255, 255] }
 };
 
+function buildSolidRectShape(shapeId, wTwips, hTwips, rgba) {
+  const idBuf = Buffer.alloc(2); idBuf.writeUInt16LE(shapeId, 0);
+  const bounds = buildRect(0, wTwips, 0, hTwips);
+  const fillHdr = Buffer.from([1, 0x00, rgba[0], rgba[1], rgba[2], rgba[3], 0]); // 1 solid fill, 0 line styles
+  const bw = createBitWriter();
+  bw.writeBits(1, 4); bw.writeBits(0, 4); // NumFillBits=1, NumLineBits=0
+  bw.writeBits(0, 1); bw.writeBits(0, 1); bw.writeBits(0, 1); bw.writeBits(1, 1); bw.writeBits(0, 1); bw.writeBits(0, 1);
+  bw.writeBits(1, 1); // FillStyle1 = 1
+  for (const [vert, delta] of [[0, wTwips], [1, hTwips], [0, -wTwips], [1, -hTwips]]) {
+    bw.writeBits(1, 1); bw.writeBits(1, 1); bw.writeBits(12, 4); // 14-bit signed
+    bw.writeBits(0, 1); bw.writeBits(vert, 1); bw.writeSBits(delta, 14);
+  }
+  bw.writeBits(0, 6);
+  return Buffer.concat([idBuf, bounds, fillHdr, bw.toBuffer()]);
+}
+
 const nbits2 = data[0] >> 3;
 const hdrEnd = Math.ceil((5 + nbits2 * 4) / 8) + 4;
 const chunks = [data.subarray(0, hdrEnd)];
@@ -213,7 +229,41 @@ while (p2 < data.length) {
       continue;
     }
   }
+  if (code === 26 && frame === 5 && tlen >= 5 && (body[0] & 0x02)) {
+    // Remove Sports Heads Tennis (363) & Play More Games (419) from Main Menu
+    const cid = body.readUInt16LE(3);
+    if (cid === 363 || cid === 419) {
+      p2 += hs + tlen;
+      continue;
+    }
+  }
+  if (code === 1 && frame === 4) {
+    // Cover top vector text on Instructions (Frame 4) & add Vietnamese header labels
+    const bgId = 710;
+    chunks.push(makeTag(2, buildSolidRectShape(bgId, 11200, 2900, [74, 118, 49, 255])));
+    const poBg = Buffer.alloc(5); poBg[0] = 0x06; poBg.writeUInt16LE(900, 1); poBg.writeUInt16LE(bgId, 3);
+    chunks.push(makeTag(26, Buffer.concat([poBg, buildMatrix(2400, 160)])));
+
+    const instHdrs = [
+      { id: 711, depth: 901, x: 5200, y: 120, w: 5600, text: 'HUONG DAN', h: 640 },
+      { id: 712, depth: 902, x: 6600, y: 1120, w: 3000, text: '10 TRAN DAU', h: 240 },
+      { id: 713, depth: 903, x: 700, y: 1240, w: 2000, text: 'DOI THU', h: 240 },
+      { id: 714, depth: 904, x: 14100, y: 1240, w: 1600, text: 'BAN', h: 240 },
+      { id: 715, depth: 905, x: 1800, y: 1680, w: 12400, text: 'DI CHUYEN: MUI TEN | NHAY: MUI TEN LEN | SUT: SPACE', h: 260 },
+      { id: 716, depth: 906, x: 2400, y: 2220, w: 11200, text: 'SUT TRUNG VAT PHAM DE KICH HOAT HIEU UNG:', h: 260 }
+    ];
+    for (const h of instHdrs) {
+      chunks.push(makeTag(37, buildShopEditText(h.id, [0, h.w, 0, h.h + 140], h.text, h.h, [255, 255, 255, 255])));
+      const po = Buffer.alloc(5); po[0] = 0x06; po.writeUInt16LE(h.depth, 1); po.writeUInt16LE(h.id, 3);
+      chunks.push(makeTag(26, Buffer.concat([po, buildMatrix(h.x, h.y)])));
+    }
+  }
   if (code === 1 && frame === 5) {
+    // Clean up Instructions header overlays when entering Frame 5 (menu)
+    for (let d = 900; d <= 906; d++) {
+      const rm = Buffer.alloc(2); rm.writeUInt16LE(d, 0);
+      chunks.push(makeTag(28, rm));
+    }
     // End of frame 5 (menu): place copyright at bottom-left (x=12px=240tw, y=506px=10120tw)
     chunks.push(makeTag(37, buildCopyrightEditText(copyId, 'MOD + VIET HOA')));
     const po = Buffer.alloc(5); po[0] = 0x06; po.writeUInt16LE(copyDepth, 1); po.writeUInt16LE(copyId, 3);
