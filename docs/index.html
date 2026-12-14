@@ -173,7 +173,6 @@
     <button id="btn-apply-league" class="primary" style="background:#b91c1c;border-color:#dc2626;">Áp dụng Giải (1-Click)</button>
     <button id="btn-pad">Tay cầm ĐT</button>
     <button id="btn-1v1">Tay cầm: 1P</button>
-    <button id="btn-download" class="primary">Tải SWF đã mod</button>
     <span id="lang-status" style="font-size:12px;color:#38bdf8;"></span>
   </div>
 
@@ -872,16 +871,6 @@
       } catch (err) {
         ls.textContent = 'Lỗi: ' + err.message;
       }
-    });
-
-    document.getElementById('btn-download').addEventListener('click', async () => {
-      const bytes = await ensureSwfBytes(modeSel.value);
-      const blob = new Blob([bytes], { type: 'application/x-shockwave-flash' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'sports_heads_football_championship_modded.swf';
-      a.click();
-      URL.revokeObjectURL(a.href);
     });
 
     modeSel.addEventListener('change', () => loadGame(modeSel.value));
