@@ -718,11 +718,9 @@
         const bytes = await ensureSwfBytes(modeSel.value);
         const realYear = new Date().getFullYear();
         let nextBytes = await window.SwfModder.applyLeaguePreset(bytes, preset, realYear);
-        if (preset !== 'epl') {
-          const presetTeams = window.SwfModder.getPresetTeams(preset);
-          const heads = await Promise.all(presetTeams.map(t => loadTeamPortraitHead(t)));
-          nextBytes = await window.SwfModder.replaceAllTeamHeads(nextBytes, heads);
-        }
+        const presetTeams = window.SwfModder.getPresetTeams(preset);
+        const heads = await Promise.all(presetTeams.map(t => loadTeamPortraitHead(t)));
+        nextBytes = await window.SwfModder.replaceAllTeamHeads(nextBytes, heads);
         currentSwfBytes = nextBytes;
         clearGameSave();
         if (teamsData.length > 0) await fetchTeams();
