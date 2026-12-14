@@ -165,7 +165,30 @@ const SHOP_VI_LABELS = {
   329: { bounds: [618, 2500, 4, 260], text: 'BONG TO', h: 200, color: [255, 255, 255, 255] },
   250: { bounds: [623, 2500, 6, 260], text: 'BONG SIEU NAY', h: 200, color: [255, 255, 255, 255] },
   330: { bounds: [618, 2500, 4, 260], text: 'BONG NHO', h: 200, color: [255, 255, 255, 255] },
-  249: { bounds: [623, 2500, 6, 260], text: 'CDV CHAY RONG', h: 200, color: [255, 255, 255, 255] }
+  249: { bounds: [623, 2500, 6, 260], text: 'CDV CHAY RONG', h: 200, color: [255, 255, 255, 255] },
+  // Main menu buttons & Close button
+  343: { bounds: [80, 3200, 60, 560], text: 'CHOI MOI', h: 380, color: [14, 90, 38, 255] },
+  353: { bounds: [80, 3200, 60, 560], text: 'CHOI TIEP', h: 380, color: [14, 90, 38, 255] },
+  360: { bounds: [80, 3200, 60, 560], text: '2 NGUOI', h: 380, color: [14, 90, 38, 255] },
+  451: { bounds: [100, 2200, 60, 460], text: 'DONG', h: 340, color: [255, 255, 255, 255] },
+  // 17 Achievements
+  439: { bounds: [0, 11000, 0, 320], text: 'Cuu Thua Phut Chot - Can pha bong ngay vach voi', h: 220, color: [255, 255, 255, 255] },
+  440: { bounds: [0, 11000, 0, 320], text: 'Nha Vo Dich! - Vo dich giai SPORTS HEADS!', h: 220, color: [255, 255, 255, 255] },
+  441: { bounds: [0, 11000, 0, 320], text: 'Thu Chac - Thang tran khong thung luoi', h: 220, color: [255, 255, 255, 255] },
+  442: { bounds: [0, 11000, 0, 320], text: 'Cau Bong Tu San Nha - Ghi ban tu phan san nha', h: 220, color: [255, 255, 255, 255] },
+  443: { bounds: [0, 11000, 0, 320], text: 'Phan Luoi Nha - Ep doi thu tu da phan luoi', h: 220, color: [255, 255, 255, 255] },
+  444: { bounds: [0, 11000, 0, 320], text: 'Phut Bu Gio - Ghi ban thang o 5 giay cuoi', h: 220, color: [255, 255, 255, 255] },
+  445: { bounds: [0, 11000, 0, 320], text: 'Khoi Dau Nhu Mo - Ghi ban trong 5 giay dau', h: 220, color: [255, 255, 255, 255] },
+  446: { bounds: [0, 11000, 0, 320], text: 'Cap Doi - Choi 1 tran che do 2 Nguoi', h: 220, color: [255, 255, 255, 255] },
+  447: { bounds: [0, 11000, 0, 320], text: 'Sut Can Thanh - Sut ghi ban sat vach voi', h: 220, color: [255, 255, 255, 255] },
+  448: { bounds: [0, 11000, 0, 320], text: 'Danh Dau Tren Khong - Dung tren dau doi thu ghi ban', h: 220, color: [255, 255, 255, 255] },
+  453: { bounds: [0, 11000, 0, 320], text: 'Vua Nguoc Dong - Loi nguoc dong khi bi dan 3 ban', h: 220, color: [255, 255, 255, 255] },
+  454: { bounds: [0, 11000, 0, 320], text: 'CDV Chay Rong - Ghi ban khi co CDV chay tren san', h: 220, color: [255, 255, 255, 255] },
+  455: { bounds: [0, 11000, 0, 320], text: 'Vo Le Tren Khong - Vua nhay vua sut ghi ban', h: 220, color: [255, 255, 255, 255] },
+  456: { bounds: [0, 11000, 0, 320], text: 'Ti Hon Ghi Ban - Ghi ban khi dang bi thu nho', h: 220, color: [255, 255, 255, 255] },
+  457: { bounds: [0, 11000, 0, 320], text: 'Khung Thanh Nho - Ghi ban vao khung thanh thu nho', h: 220, color: [255, 255, 255, 255] },
+  458: { bounds: [0, 11000, 0, 320], text: 'Dau Khong Lo - Ghi ban khi dang hoa khong lo', h: 220, color: [255, 255, 255, 255] },
+  459: { bounds: [0, 11000, 0, 320], text: 'Sut Ca Nguoi - Da vang doi thu vao luoi nha', h: 220, color: [255, 255, 255, 255] }
 };
 
 const nbits2 = data[0] >> 3;
