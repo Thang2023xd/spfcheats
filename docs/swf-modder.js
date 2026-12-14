@@ -348,11 +348,36 @@ window.SwfModder = (() => {
     return concatU8([h, body]);
   }
 
-  async function replaceTeamHead(swfBytes, teamIndex, jpegDataUrl) {
-    const b64 = jpegDataUrl.replace(/^data:image\/\w+;base64,/, '');
-    const bin = atob(b64);
-    const jpegBuf = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) jpegBuf[i] = bin.charCodeAt(i);
+  async function buildLossless2Body(bmpId, rgbaBytes, w = 64, h = 64) {
+    const raw = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const r = rgbaBytes[i * 4], g = rgbaBytes[i * 4 + 1], b = rgbaBytes[i * 4 + 2], a = rgbaBytes[i * 4 + 3];
+      const k = a / 255;
+      raw[i * 4] = a;
+      raw[i * 4 + 1] = Math.round(r * k);
+      raw[i * 4 + 2] = Math.round(g * k);
+      raw[i * 4 + 3] = Math.round(b * k);
+    }
+    const zdata = await streamTransform(raw, new CompressionStream('deflate'));
+    const body = new Uint8Array(7 + zdata.length);
+    const dv = new DataView(body.buffer);
+    dv.setUint16(0, bmpId, true);
+    body[2] = 5;
+    dv.setUint16(3, w, true);
+    dv.setUint16(5, h, true);
+    body.set(zdata, 7);
+    return body;
+  }
+
+  async function replaceTeamHead(swfBytes, teamIndex, headInput) {
+    const isRgba = headInput && headInput.rgba;
+    let jpegBuf = null;
+    if (!isRgba) {
+      const b64 = String(headInput).replace(/^data:image\/\w+;base64,/, '');
+      const bin = atob(b64);
+      jpegBuf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) jpegBuf[i] = bin.charCodeAt(i);
+    }
 
     const { ver, data } = await inflateSwf(swfBytes);
     const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -376,9 +401,15 @@ window.SwfModder = (() => {
 
     const bmpId = maxId + 1;
     const shapeId = maxId + 2;
-    const bmpBody = new Uint8Array(2 + jpegBuf.length);
-    new DataView(bmpBody.buffer).setUint16(0, bmpId, true);
-    bmpBody.set(jpegBuf, 2);
+    let tagCode = 21, bmpBody;
+    if (isRgba) {
+      tagCode = 36;
+      bmpBody = await buildLossless2Body(bmpId, headInput.rgba, 64, 64);
+    } else {
+      bmpBody = new Uint8Array(2 + jpegBuf.length);
+      new DataView(bmpBody.buffer).setUint16(0, bmpId, true);
+      bmpBody.set(jpegBuf, 2);
+    }
     const shapeBody = buildBitmapShapeTag(shapeId, bmpId);
 
     const chunks = [data.subarray(0, hdrEnd)];
@@ -394,7 +425,7 @@ window.SwfModder = (() => {
       const bdv = new DataView(body.buffer);
 
       if (code === 39 && bdv.getUint16(0, true) === 316) {
-        chunks.push(makeSwfTag(21, bmpBody), makeSwfTag(2, shapeBody));
+        chunks.push(makeSwfTag(tagCode, bmpBody), makeSwfTag(2, shapeBody));
         let p = 4, f = 1;
         while (p < body.length) {
           const ith = bdv.getUint16(p, true);
@@ -759,18 +790,23 @@ window.SwfModder = (() => {
     const newTags = [];
     const frameToShape = new Map();
     for (let i = 0; i < jpegDataUrls.length; i++) {
-      if (!jpegDataUrls[i]) continue;
-      const b64 = jpegDataUrls[i].replace(/^data:image\/\w+;base64,/, '');
-      const bin = atob(b64);
-      const jpegBuf = new Uint8Array(bin.length);
-      for (let j = 0; j < bin.length; j++) jpegBuf[j] = bin.charCodeAt(j);
-
+      const item = jpegDataUrls[i];
+      if (!item) continue;
       const bmpId = ++maxId;
       const shapeId = ++maxId;
-      const bmpBody = new Uint8Array(2 + jpegBuf.length);
-      new DataView(bmpBody.buffer).setUint16(0, bmpId, true);
-      bmpBody.set(jpegBuf, 2);
-      newTags.push(makeSwfTag(21, bmpBody), makeSwfTag(2, buildBitmapShapeTag(shapeId, bmpId)));
+      if (item.rgba) {
+        const l2 = await buildLossless2Body(bmpId, item.rgba, 64, 64);
+        newTags.push(makeSwfTag(36, l2), makeSwfTag(2, buildBitmapShapeTag(shapeId, bmpId)));
+      } else {
+        const b64 = String(item).replace(/^data:image\/\w+;base64,/, '');
+        const bin = atob(b64);
+        const jpegBuf = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) jpegBuf[j] = bin.charCodeAt(j);
+        const bmpBody = new Uint8Array(2 + jpegBuf.length);
+        new DataView(bmpBody.buffer).setUint16(0, bmpId, true);
+        bmpBody.set(jpegBuf, 2);
+        newTags.push(makeSwfTag(21, bmpBody), makeSwfTag(2, buildBitmapShapeTag(shapeId, bmpId)));
+      }
       frameToShape.set(i + 1, shapeId);
     }
 

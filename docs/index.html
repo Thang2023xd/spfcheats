@@ -330,7 +330,7 @@
   </div>
 
   <script src="ruffle/ruffle.js"></script>
-  <script src="swf-modder.js?v=7"></script>
+  <script src="swf-modder.js?v=8"></script>
   <script>
     const wrap = document.getElementById('player-wrap');
     const mount = document.getElementById('ruffle-mount');
@@ -720,8 +720,8 @@
         let nextBytes = await window.SwfModder.applyLeaguePreset(bytes, preset, realYear);
         if (preset !== 'epl') {
           const presetTeams = window.SwfModder.getPresetTeams(preset);
-          const badges = presetTeams.map(t => generateTeamBadgeJpeg(t));
-          nextBytes = await window.SwfModder.replaceAllTeamHeads(nextBytes, badges);
+          const heads = await Promise.all(presetTeams.map(t => loadTeamPortraitHead(t)));
+          nextBytes = await window.SwfModder.replaceAllTeamHeads(nextBytes, heads);
         }
         currentSwfBytes = nextBytes;
         clearGameSave();
@@ -757,16 +757,34 @@
       }
     });
 
-    async function fileToJpeg64(file) {
+    async function fileToRgba64(file) {
       const img = await createImageBitmap(file);
       const canvas = document.createElement('canvas');
       canvas.width = 64;
       canvas.height = 64;
       const ctx2d = canvas.getContext('2d');
-      ctx2d.fillStyle = '#ffffff';
-      ctx2d.fillRect(0, 0, 64, 64);
+      ctx2d.clearRect(0, 0, 64, 64);
       ctx2d.drawImage(img, 0, 0, 64, 64);
-      return canvas.toDataURL('image/jpeg', 0.92);
+      return { rgba: ctx2d.getImageData(0, 0, 64, 64).data };
+    }
+
+    const PORTRAIT_ALIASES = {
+      'dortmund': 'borussia_dortmund',
+      'leverkusen': 'bayer_leverkusen',
+      'alaves': 'alav_s'
+    };
+
+    async function loadTeamPortraitHead(team) {
+      const rawSlug = team.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+      const slug = PORTRAIT_ALIASES[rawSlug] || rawSlug;
+      try {
+        const res = await fetch(`portraits/${slug}.png`);
+        if (!res.ok) return generateTeamBadgeJpeg(team);
+        const blob = await res.blob();
+        return await fileToRgba64(blob);
+      } catch {
+        return generateTeamBadgeJpeg(team);
+      }
     }
 
     document.getElementById('btn-save-team').addEventListener('click', async () => {
@@ -788,8 +806,8 @@
         const headFile = document.getElementById('t-head-file').files[0];
         if (headFile) {
           statusEl.textContent = 'Đang nhúng ảnh mặt / cờ đội...';
-          const jpeg = await fileToJpeg64(headFile);
-          bytes = await window.SwfModder.replaceTeamHead(bytes, idx, jpeg);
+          const head = await fileToRgba64(headFile);
+          bytes = await window.SwfModder.replaceTeamHead(bytes, idx, head);
         }
 
         currentSwfBytes = bytes;
