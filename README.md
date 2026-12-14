@@ -19,9 +19,14 @@ Play directly in your browser (PC & Mobile):
 - **Autoplay & Auto-Win**: Automated ground rush/kick loop (automatically disabled when entering 2-Player mode or pressing `W A S D`).
 - **Mobile Support**: Responsive 800:540 viewport with multi-touch virtual gamepad for both **1P** and **1v1 (2P)**.
 
-## Run Locally (Windows)
-1. Install [Node.js](https://nodejs.org/).
+## Static host pack (no Node.js)
+Upload the **`static/`** folder as-is to your host (Nginx, Cloudflare Pages, Netlify, itch.io, …).  
+See [`static/README.md`](static/README.md). GitHub Pages uses the same files under `docs/`.
+
+## Run Locally (Windows, optional Node helper)
+1. Install [Node.js](https://nodejs.org/) **only if** you want the LAN helper server.
 2. Run `start.bat` (or `node web/server.js`), then open `http://127.0.0.1:8130` on PC or `http://<LAN-IP>:8130` on mobile over the same Wi-Fi.
+3. Or skip Node: `cd static` → `python -m http.server 8080`.
 
 ## Controls
 - **1 Player**: Arrow Keys + `Space`

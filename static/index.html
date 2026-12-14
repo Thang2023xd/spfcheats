@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sports Heads: Football Championship (HTML5 + Mod + Autoplay)</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+      gap: 10px;
+    }
+    .toolbar, .panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: #1e293b;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      max-width: 820px;
+      width: 100%;
+    }
+    .toolbar h1 { font-size: 15px; margin: 0 auto 0 0; color: #f8fafc; }
+    button, select, input {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button:hover { background: #475569; }
+    button.primary { background: #0284c7; border-color: #0369a1; }
+    button.primary:hover { background: #0369a1; }
+    button.active { background: #16a34a; border-color: #15803d; }
+    button.danger { background: #7f1d1d; border-color: #991b1b; }
+    button.danger:hover { background: #991b1b; }
+    #player-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      aspect-ratio: 800 / 540;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      transition: filter 0.25s ease, box-shadow 0.25s ease;
+    }
+    #touch-pad {
+      display: none;
+      width: 100%;
+      max-width: 800px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 4px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #touch-pad.show { display: flex; }
+    @media (pointer: coarse) {
+      #touch-pad { display: flex; }
+    }
+    .pad-group { display: flex; gap: 10px; }
+    .pad-btn {
+      min-width: 68px;
+      height: 62px;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 800;
+      background: #1e293b;
+      border: 2px solid #475569;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pad-btn.pressed { background: #0284c7; border-color: #38bdf8; transform: scale(0.95); }
+    .pad-btn.kick { background: #991b1b; border-color: #ef4444; min-width: 82px; }
+    .pad-btn.kick.pressed { background: #dc2626; }
+    #touch-pad.p2-mode .p1-only { display: none; }
+    #touch-pad:not(.p2-mode) .p2-only { display: none; }
+    .pad-btn.sm { min-width: 44px; height: 48px; font-size: 13px; border-radius: 10px; }
+    .pad-btn.p1c { border-color: #38bdf8; }
+    .pad-btn.p2c { border-color: #f97316; }
+    #player-wrap.stadium-night { filter: brightness(0.88) contrast(1.15) hue-rotate(195deg) saturate(1.2); box-shadow: 0 0 24px #38bdf855; }
+    #player-wrap.stadium-snow { filter: brightness(1.15) contrast(1.05) saturate(0.45) hue-rotate(160deg); box-shadow: 0 0 20px #e0f2fe55; }
+    #player-wrap.stadium-sunset { filter: sepia(0.35) saturate(1.4) hue-rotate(-15deg); box-shadow: 0 0 20px #fb923c55; }
+    #player-wrap.stadium-neon { filter: contrast(1.25) saturate(1.8) hue-rotate(270deg); box-shadow: 0 0 24px #e879f966; }
+    #player-wrap.stadium-inferno { filter: contrast(1.2) saturate(1.6) hue-rotate(-45deg); box-shadow: 0 0 24px #ef444466; }
+    ruffle-player { width: 100%; height: 100%; display: block; }
+    .panel { display: none; flex-direction: column; align-items: stretch; gap: 10px; }
+    .panel.open { display: flex; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #94a3b8; }
+    .info {
+      max-width: 820px;
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+    .info b { color: #38bdf8; }
+    code { background: #0f172a; padding: 1px 5px; border-radius: 4px; color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>Sports Heads: Football Championship</h1>
+    <select id="mode">
+      <option value="sports_heads_football_championship_cheat.swf" selected>Cheat Edition</option>
+      <option value="sports_heads_football_championship.swf">Bản Gốc</option>
+    </select>
+    <button id="btn-teams" class="primary">Mod Skin / Đội</button>
+    <button id="btn-mods" class="primary">Mod Gameplay & Bot</button>
+    <button id="btn-sched" class="primary">Mod Lịch Đấu</button>
+    <button id="btn-autoplay">Autoplay: TẮT</button>
+    <button id="btn-reload">Tải lại</button>
+    <button id="btn-fs">Full</button>
+    <button id="btn-mute">Loa</button>
+    <button id="btn-reset" class="danger">Xóa Save</button>
+  </div>
+
+  <!-- Mod Sân Đá nhanh -->
+  <div class="toolbar" style="padding:6px 12px;">
+    <span style="font-size:13px;color:#94a3b8;">Mod Sân Đá:</span>
+    <select id="stadium">
+      <option value="">Sân Cỏ Cổ Điển (Mặc định)</option>
+      <option value="stadium-night">Sân Đêm C1 (Night Floodlight)</option>
+      <option value="stadium-snow">Sân Tuyết Mùa Đông (Snow)</option>
+      <option value="stadium-sunset">Sân Hoàng Hôn (Sunset)</option>
+      <option value="stadium-neon">Sân Neon Cyber</option>
+      <option value="stadium-inferno">Sân Lửa (Inferno)</option>
+    </select>
+    <span style="font-size:13px;color:#94a3b8;">Ngôn ngữ:</span>
+    <select id="lang-sel">
+      <option value="en">English (Gốc)</option>
+      <option value="vi">Tiếng Việt</option>
+    </select>
+    <button id="btn-ezwin" class="danger" title="Bot đứng im + Trận 10s + Bật Autoplay">Chế độ Bot Tự Thua (Auto-Win)</button>
+    <select id="league-preset">
+      <option value="vleague">Giải: V-League (VN)</option>
+      <option value="worldcup">Giải: World Cup (ĐTQG)</option>
+      <option value="ucl">Giải: Champions League</option>
+      <option value="laliga">Giải: La Liga (TBN)</option>
+      <option value="seriea">Giải: Serie A (Ý)</option>
+      <option value="epl">Giải: Premier League (Gốc)</option>
+    </select>
+    <button id="btn-apply-league" class="primary" style="background:#b91c1c;border-color:#dc2626;">Áp dụng Giải (1-Click)</button>
+    <button id="btn-pad">Tay cầm ĐT</button>
+    <button id="btn-1v1">Tay cầm: 1P</button>
+    <span id="lang-status" style="font-size:12px;color:#38bdf8;"></span>
+  </div>
+
+  <!-- Panel Mod Skin / Đội -->
+  <div id="team-panel" class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <b>Mod Skin (Kiểu áo, Màu áo) & Tên Đội tuyển (Lưu vào Cheat Edition)</b>
+      <span id="team-status" style="font-size:12px;color:#38bdf8"></span>
+    </div>
+    <div class="grid">
+      <label class="field">Chọn slot đội (1-20)
+        <select id="t-slot"></select>
+      </label>
+      <label class="field">Tên đội mới
+        <input id="t-name" type="text" placeholder="VD: Vietnam" />
+      </label>
+      <label class="field">Sức mạnh AI (1-10)
+        <input id="t-skill" type="number" min="1" max="10" value="9" />
+      </label>
+      <label class="field">Kiểu áo (Skin)
+        <select id="t-pattern">
+          <option value="plain">plain (Trơn)</option>
+          <option value="sleeves">sleeves (Tay khác màu)</option>
+          <option value="halves">halves (Nửa áo)</option>
+          <option value="stripe">stripe (Sọc dọc)</option>
+          <option value="hoops">hoops (Sọc ngang)</option>
+        </select>
+      </label>
+      <label class="field">Màu áo chính
+        <select id="t-c1">
+          <option value="red">red</option><option value="blue">blue</option><option value="skyblue">skyblue</option>
+          <option value="darkblue">darkblue</option><option value="white">white</option><option value="yellow">yellow</option>
+          <option value="green">green</option><option value="black">black</option><option value="orange">orange</option>
+          <option value="claret">claret</option>
+        </select>
+      </label>
+      <label class="field">Màu áo phụ / Giày
+        <select id="t-c2">
+          <option value="white">white</option><option value="yellow">yellow</option><option value="red">red</option>
+          <option value="blue">blue</option><option value="skyblue">skyblue</option><option value="darkblue">darkblue</option>
+          <option value="green">green</option><option value="black">black</option><option value="orange">orange</option>
+          <option value="claret">claret</option>
+        </select>
+      </label>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <label class="field" style="flex:1;min-width:180px;">Chant / Slogan
+        <input id="t-chant" type="text" placeholder="VD: Viet Nam Vo Dich!" />
+      </label>
+      <label class="field" style="flex:1;min-width:180px;">Custom Mặt / Cờ Đội (PNG/JPG)
+        <input id="t-head-file" type="file" accept="image/*" style="padding:3px;" />
+      </label>
+      <button id="btn-save-team" class="primary" style="align-self:flex-end;">Lưu Skin & Chơi</button>
+    </div>
+    <details style="background:#0f172a;padding:8px;border-radius:8px;border:1px solid #334155;">
+      <summary style="cursor:pointer;font-size:12px;color:#38bdf8;font-weight:700;">Sửa hàng loạt tên đội (Bulk Rename)</summary>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+        <textarea id="t-bulk" rows="4" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px;font-size:12px;" placeholder="Mỗi dòng: Tên cũ = Tên mới (VD: Wigan = Vietnam)&#10;Hoặc: 1 = Ha Noi FC"></textarea>
+        <button id="btn-bulk-team" class="primary" style="align-self:flex-end;">Áp dụng Bulk Tên Đội</button>
+      </div>
+    </details>
+  </div>
+
+  <!-- Panel Mod Gameplay -->
+  <div id="mod-panel" class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <b>Mod Gameplay & Bot AI (Lưu vào Cheat Edition)</b>
+      <span id="mod-status" style="font-size:12px;color:#38bdf8"></span>
+    </div>
+    <div class="grid">
+      <label class="field">Thời gian mỗi trận (giây)
+        <select id="m-time">
+          <option value="2">2 giây (Siêu tốc)</option>
+          <option value="5">5 giây</option>
+          <option value="10">10 giây</option>
+          <option value="15">15 giây</option>
+          <option value="30">30 giây</option>
+          <option value="60" selected>60 giây (Mặc định)</option>
+          <option value="120">120 giây (2 phút)</option>
+          <option value="255">255 giây (Siêu dài)</option>
+        </select>
+      </label>
+      <label class="field">Bot AI (Đối thủ)
+        <select id="m-bot">
+          <option value="false">Bình thường</option>
+          <option value="true">Bot Đứng Im / Phế (AI = 0)</option>
+        </select>
+      </label>
+      <div class="field" style="justify-content:flex-end;">
+        <button id="btn-save-mods" class="primary">Áp dụng Mod & Chơi</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#0f172a;padding:6px 10px;border-radius:8px;border:1px solid #334155;">
+      <span style="font-size:12px;color:#94a3b8;">Nhảy tới ngày/vòng (1–61):</span>
+      <input id="m-round" type="number" min="1" max="61" value="60" style="width:80px;" />
+      <button id="btn-jump-round" class="primary">Nhảy Vòng (Bấm CONTINUE)</button>
+    </div>
+  </div>
+
+  <!-- Panel Mod Lịch Đấu -->
+  <div id="sched-panel" class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <b>Mod Lịch Đấu Giải (61 ngày thi đấu)</b>
+      <span id="sched-status" style="font-size:12px;color:#38bdf8"></span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+      <label class="field" style="min-width:160px;">Lọc theo đội của bạn
+        <select id="s-myteam"><option value="0">Tất cả (xem theo ngày)</option></select>
+      </label>
+      <label class="field" style="flex:1;min-width:180px;">Chọn ngày / vòng đấu
+        <select id="s-day"></select>
+      </label>
+      <label class="field" style="min-width:140px;">Ngày (DD MMM YYYY)
+        <input id="s-date" type="text" placeholder="13 Aug 2011" />
+      </label>
+      <button id="btn-rand-sched" class="danger">Xáo trộn ngẫu nhiên cả mùa</button>
+      <button id="btn-save-sched" class="primary">Lưu Lịch &amp; Chơi</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#0f172a;padding:6px 10px;border-radius:8px;border:1px solid #334155;">
+      <span style="font-size:12px;color:#94a3b8;">Đổi năm hàng loạt (61 ngày):</span>
+      <input id="s-bulk-year" type="number" value="2026" style="width:90px;" />
+      <button id="btn-bulk-year" class="primary">Đổi năm cả mùa</button>
+    </div>
+    <div id="s-matches" class="grid"></div>
+  </div>
+
+  <div id="player-wrap">
+    <div id="ruffle-mount" style="width:100%;height:100%;"></div>
+  </div>
+
+  <div id="touch-pad">
+    <!-- 1P Layout -->
+    <div class="pad-group p1-only">
+      <button class="pad-btn" data-key="ArrowLeft" data-code="ArrowLeft" data-kc="37">◀</button>
+      <button class="pad-btn" data-key="ArrowRight" data-code="ArrowRight" data-kc="39">▶</button>
+    </div>
+    <div class="pad-group p1-only">
+      <button class="pad-btn" data-key="ArrowUp" data-code="ArrowUp" data-kc="38">▲ NHẢY</button>
+      <button class="pad-btn kick" data-key=" " data-code="Space" data-kc="32">⚽ SÚT</button>
+    </div>
+    <!-- 1v1 (2P) Layout: P1 (WASD+Space) left, P2 (Arrows+P) right -->
+    <div class="pad-group p2-only" style="gap:5px;">
+      <button class="pad-btn sm p1c" data-key="a" data-code="KeyA" data-kc="65">P1◀</button>
+      <button class="pad-btn sm p1c" data-key="d" data-code="KeyD" data-kc="68">P1▶</button>
+      <button class="pad-btn sm p1c" data-key="w" data-code="KeyW" data-kc="87">▲</button>
+      <button class="pad-btn sm kick p1c" data-key=" " data-code="Space" data-kc="32">SÚT</button>
+    </div>
+    <div class="pad-group p2-only" style="gap:5px;">
+      <button class="pad-btn sm p2c" data-key="ArrowLeft" data-code="ArrowLeft" data-kc="37">P2◀</button>
+      <button class="pad-btn sm p2c" data-key="ArrowRight" data-code="ArrowRight" data-kc="39">P2▶</button>
+      <button class="pad-btn sm p2c" data-key="ArrowUp" data-code="ArrowUp" data-kc="38">▲</button>
+      <button class="pad-btn sm kick p2c" data-key="p" data-code="KeyP" data-kc="80">SÚT</button>
+    </div>
+  </div>
+
+  <div class="info">
+    <b>Cheat Edition:</b> Mua nâng cấp miễn phí (kể cả 0 tiền), mỗi lần nâng cấp <b>cộng thêm tiền</b>, mở khóa sẵn <b>Classic Players / World Cup Stars</b>.<br />
+    <b>Điều khiển:</b> 1P: <code>Arrow Keys</code> + <code>Space</code> | 2P: P1 <code>W A S D</code> + <code>Space</code>, P2 <code>Arrow Keys</code> + <code>P</code> (Tự tắt Autoplay khi vào 2P hoặc bấm <code>WASD</code>).<br />
+    <b>Mod &amp; Việt hóa:</b> mod by thangstx w/ llms
+  </div>
+
+  <script src="ruffle/ruffle.js"></script>
+  <script src="swf-modder.js?v=14"></script>
+  <script>
+    const wrap = document.getElementById('player-wrap');
+    const mount = document.getElementById('ruffle-mount');
+    const modeSel = document.getElementById('mode');
+    const teamPanel = document.getElementById('team-panel');
+    const modPanel = document.getElementById('mod-panel');
+    const schedPanel = document.getElementById('sched-panel');
+    const slotSel = document.getElementById('t-slot');
+    const statusEl = document.getElementById('team-status');
+    const modStatusEl = document.getElementById('mod-status');
+    const schedStatusEl = document.getElementById('sched-status');
+    let schedData = [];
+    let player = null;
+    let muted = false;
+    let teamsData = [];
+    let autoplayTimer = null;
+    let currentSwfBytes = null;
+    let loadedUrl = '';
+
+    async function ensureSwfBytes(swfUrl, forceRefetch = false) {
+      if (!currentSwfBytes || loadedUrl !== swfUrl || forceRefetch) {
+        const res = await fetch(swfUrl);
+        currentSwfBytes = new Uint8Array(await res.arrayBuffer());
+        loadedUrl = swfUrl;
+      }
+      return currentSwfBytes;
+    }
+
+    const RUFFLE_CONFIG = {
+      autoplay: 'on',
+      unmuteOverlay: 'visible',
+      splashScreen: false,
+      backgroundColor: '#000000',
+      letterbox: 'on',
+      scale: 'showAll',
+      warnOnUnsupportedContent: false,
+      defaultFonts: {
+        sans: ['Arial', 'Segoe UI', 'Tahoma', 'sans-serif']
+      }
+    };
+
+    function createRufflePlayer() {
+      const ruffle = window.RufflePlayer?.newest();
+      if (!ruffle) return null;
+      const p = ruffle.createPlayer();
+      p.config = { ...RUFFLE_CONFIG };
+      if (muted) p.volume = 0;
+      return p;
+    }
+
+    // Destroy player so in-memory SharedObject flushes BEFORE we patch localStorage.
+    // Patching then calling player.load() alone lets Ruffle flush the OLD save over the patch.
+    async function remountPlayerWithBytes(bytes) {
+      if (player) {
+        try { player.remove(); } catch (_) {}
+        player = null;
+      }
+      mount.innerHTML = '';
+      await new Promise((r) => setTimeout(r, 50));
+      player = createRufflePlayer();
+      if (!player) {
+        mount.innerHTML = '<p style="padding:20px;color:#f87171">Không tải được Ruffle.</p>';
+        return false;
+      }
+      mount.appendChild(player);
+      await player.load({ data: bytes });
+      return true;
+    }
+
+    async function loadGame(swfUrl, forceRefetch = false) {
+      if (!player) {
+        mount.innerHTML = '';
+        player = createRufflePlayer();
+        if (!player) {
+          mount.innerHTML = '<p style="padding:20px;color:#f87171">Không tải được Ruffle.</p>';
+          return;
+        }
+        mount.appendChild(player);
+      }
+      const bytes = await ensureSwfBytes(swfUrl, forceRefetch);
+      player.load({ data: bytes });
+    }
+
+    // Stadium Mod (instant CSS theme)
+    document.getElementById('stadium').addEventListener('change', (e) => {
+      wrap.className = e.target.value;
+    });
+
+    // Autoplay Bot (focus Ruffle + smart ground rush & kick)
+    function sendKey(key, code, keyCode, down) {
+      if (!player) return;
+      const target = player.shadowRoot?.querySelector('canvas') || player;
+      const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', {
+        key, code, keyCode, which: keyCode, bubbles: true, cancelable: true, composed: true
+      });
+      target.dispatchEvent(ev);
+      player.dispatchEvent(ev);
+      document.dispatchEvent(ev);
+    }
+
+    function setAutoplay(on) {
+      const btn = document.getElementById('btn-autoplay');
+      if (autoplayTimer) {
+        clearInterval(autoplayTimer);
+        autoplayTimer = null;
+        sendKey('ArrowRight', 'ArrowRight', 39, false);
+        sendKey('ArrowLeft', 'ArrowLeft', 37, false);
+        sendKey('ArrowUp', 'ArrowUp', 38, false);
+        sendKey(' ', 'Space', 32, false);
+      }
+      if (on) {
+        btn.textContent = 'Autoplay: BẬT';
+        btn.classList.add('active');
+        player?.focus?.();
+        let tick = 0;
+        autoplayTimer = setInterval(() => {
+          tick++;
+          // Sprint straight right & kick repeatedly to score fast on frozen bot
+          sendKey('ArrowLeft', 'ArrowLeft', 37, false);
+          sendKey('ArrowRight', 'ArrowRight', 39, true);
+          sendKey('ArrowUp', 'ArrowUp', 38, false);
+          sendKey(' ', 'Space', 32, (tick % 2 === 0));
+        }, 80);
+      } else {
+        btn.textContent = 'Autoplay: TẮT';
+        btn.classList.remove('active');
+      }
+    }
+
+    document.getElementById('btn-autoplay').addEventListener('click', () => {
+      setAutoplay(!autoplayTimer);
+    });
+
+    // Auto-disable Autoplay when entering 2-Player mode (menu click or WASD keys)
+    mount.addEventListener('pointerdown', (e) => {
+      const rect = mount.getBoundingClientRect();
+      const rx = (e.clientX - rect.left) / rect.width;
+      const ry = (e.clientY - rect.top) / rect.height;
+      // 2 PLAYER button is centered around y = 52.8%..60.2%
+      if (rx > 0.37 && rx < 0.63 && ry > 0.52 && ry < 0.61 && autoplayTimer) {
+        setAutoplay(false);
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (autoplayTimer && ['w', 'a', 's', 'd'].includes(e.key.toLowerCase())) {
+        setAutoplay(false);
+      }
+    });
+
+    // Mobile virtual gamepad (multi-touch)
+    document.getElementById('btn-pad').addEventListener('click', () => {
+      document.getElementById('touch-pad').classList.toggle('show');
+    });
+    document.getElementById('btn-1v1').addEventListener('click', (e) => {
+      const pad = document.getElementById('touch-pad');
+      pad.classList.add('show');
+      const is2P = pad.classList.toggle('p2-mode');
+      e.target.textContent = is2P ? 'Tay cầm: 1v1 (2P)' : 'Tay cầm: 1P';
+      if (is2P && autoplayTimer) setAutoplay(false);
+    });
+    document.querySelectorAll('#touch-pad .pad-btn').forEach((btn) => {
+      const { key, code, kc } = btn.dataset;
+      const keyCode = Number(kc);
+      const press = (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        player?.focus?.();
+        sendKey(key, code, keyCode, true);
+      };
+      const release = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        sendKey(key, code, keyCode, false);
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    });
+
+    async function fetchTeams() {
+      const bytes = await ensureSwfBytes(modeSel.value);
+      teamsData = await window.SwfModder.getTeams(bytes);
+      slotSel.innerHTML = teamsData.map(t => `<option value="${t.index}">${t.index + 1}. ${t.name}</option>`).join('');
+      fillTeamForm(0);
+    }
+
+    function fillTeamForm(idx) {
+      const t = teamsData[idx];
+      if (!t) return;
+      document.getElementById('t-name').value = t.name;
+      document.getElementById('t-skill').value = t.skill;
+      document.getElementById('t-pattern').value = t.pattern;
+      document.getElementById('t-c1').value = t.c1;
+      document.getElementById('t-c2').value = t.c2;
+      document.getElementById('t-chant').value = t.chant;
+    }
+
+    slotSel.addEventListener('change', () => fillTeamForm(Number(slotSel.value)));
+
+    document.getElementById('btn-teams').addEventListener('click', () => {
+      modPanel.classList.remove('open');
+      schedPanel.classList.remove('open');
+      teamPanel.classList.toggle('open');
+      if (teamPanel.classList.contains('open') && teamsData.length === 0) fetchTeams();
+    });
+
+    document.getElementById('btn-mods').addEventListener('click', async () => {
+      teamPanel.classList.remove('open');
+      schedPanel.classList.remove('open');
+      modPanel.classList.toggle('open');
+      if (modPanel.classList.contains('open')) {
+        const bytes = await ensureSwfBytes(modeSel.value);
+        const m = await window.SwfModder.getMods(bytes);
+        document.getElementById('m-time').value = String(m.matchTime || 60);
+        document.getElementById('m-bot').value = String(!!m.botFrozen);
+      }
+    });
+
+    let filteredSchedIndices = [];
+
+    function refreshSchedDayList() {
+      const myTeamId = Number(document.getElementById('s-myteam').value);
+      const daySel = document.getElementById('s-day');
+      filteredSchedIndices = [];
+      const opts = [];
+      schedData.forEach((d, i) => {
+        if (!myTeamId) {
+          filteredSchedIndices.push(i);
+          opts.push(`<option value="${i}">Ngày ${i + 1}: ${d.date} (${d.matches.length} trận)</option>`);
+        } else {
+          const m = d.matches.find(x => x.home === myTeamId || x.away === myTeamId);
+          if (m) {
+            filteredSchedIndices.push(i);
+            const oppId = m.home === myTeamId ? m.away : m.home;
+            const oppName = teamsData[oppId - 1]?.name || ('Đội ' + oppId);
+            const ha = m.home === myTeamId ? 'Sân nhà' : 'Sân khách';
+            opts.push(`<option value="${i}">Vòng ${filteredSchedIndices.length} (${d.date}): vs ${oppName} (${ha})</option>`);
+          }
+        }
+      });
+      daySel.innerHTML = opts.join('');
+      if (filteredSchedIndices.length > 0) renderSchedDay(filteredSchedIndices[0]);
+    }
+
+    function renderSchedDay(dayIdx) {
+      const d = schedData[dayIdx];
+      if (!d) return;
+      const myTeamId = Number(document.getElementById('s-myteam').value);
+      document.getElementById('s-date').value = d.date;
+      const teamOpts = (sel) => teamsData.map(t => `<option value="${t.index + 1}" ${t.index + 1 === sel ? 'selected' : ''}>${t.index + 1}. ${t.name}</option>`).join('');
+      const indexed = d.matches.map((m, mi) => ({ m, mi, isMine: !!(myTeamId && (m.home === myTeamId || m.away === myTeamId)) }));
+      // Put user's match first so they don't have to hunt for it
+      indexed.sort((a, b) => Number(b.isMine) - Number(a.isMine));
+      document.getElementById('s-matches').innerHTML = indexed.map(({ m, mi, isMine }) => `
+        <div data-mi="${mi}" style="background:${isMine ? '#1e3a5f' : '#0f172a'};padding:8px;border-radius:8px;display:flex;flex-direction:column;gap:4px;border:2px solid ${isMine ? '#38bdf8' : '#1e293b'};${isMine ? 'grid-column:1 / -1;' : ''}">
+          <span style="font-size:12px;font-weight:${isMine ? '700' : '400'};color:${isMine ? '#fde047' : '#94a3b8'};">${isMine ? '★ TRẬN CỦA BẠN (Cặp ' + (mi + 1) + ')' : 'Trận ' + (mi + 1)}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <select class="s-home" data-mi="${mi}" style="flex:1;">${teamOpts(m.home)}</select>
+            <span style="align-self:center;color:#94a3b8;font-size:12px;">vs</span>
+            <select class="s-away" data-mi="${mi}" style="flex:1;">${teamOpts(m.away)}</select>
+          </div>
+        </div>`).join('');
+    }
+
+    document.getElementById('btn-sched').addEventListener('click', async () => {
+      teamPanel.classList.remove('open');
+      modPanel.classList.remove('open');
+      schedPanel.classList.toggle('open');
+      if (schedPanel.classList.contains('open')) {
+        try {
+          schedStatusEl.textContent = 'Đang đọc lịch...';
+          const bytes = await ensureSwfBytes(modeSel.value);
+          teamsData = await window.SwfModder.getTeams(bytes);
+          const mySel = document.getElementById('s-myteam');
+          const prevMy = mySel.value;
+          mySel.innerHTML = '<option value="0">Tất cả (xem theo ngày)</option>' +
+            teamsData.map(t => `<option value="${t.index + 1}">${t.index + 1}. ${t.name}</option>`).join('');
+          if (prevMy) mySel.value = prevMy;
+          schedData = await window.SwfModder.getSchedule(bytes);
+          refreshSchedDayList();
+          schedStatusEl.textContent = '';
+        } catch (err) {
+          schedStatusEl.textContent = 'Lỗi đọc lịch: ' + err.message;
+        }
+      }
+    });
+
+    document.getElementById('s-myteam').addEventListener('change', refreshSchedDayList);
+    document.getElementById('s-day').addEventListener('change', (e) => renderSchedDay(Number(e.target.value)));
+
+    function clearGameSave() {
+      for (const k of Object.keys(localStorage)) {
+        if (k.includes('kChampSportsHeadsSoccer4') || k.startsWith('ruffle')) {
+          localStorage.removeItem(k);
+        }
+      }
+    }
+
+    document.getElementById('btn-save-sched').addEventListener('click', async () => {
+      try {
+        const dayIdx = Number(document.getElementById('s-day').value);
+        const d = schedData[dayIdx];
+        if (!d) return;
+        const homes = [...document.querySelectorAll('.s-home')].sort((a, b) => Number(a.dataset.mi) - Number(b.dataset.mi)).map(el => Number(el.value));
+        const aways = [...document.querySelectorAll('.s-away')].sort((a, b) => Number(a.dataset.mi) - Number(b.dataset.mi)).map(el => Number(el.value));
+        const matches = homes.map((h, i) => ({ home: h, away: aways[i] }));
+        const date = document.getElementById('s-date').value.trim() || d.date;
+        schedStatusEl.textContent = 'Đang lưu lịch...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        currentSwfBytes = await window.SwfModder.saveSchedule(bytes, [{ strIdx: d.strIdx, date, matches }]);
+        d.date = date; d.matches = matches;
+        clearGameSave();
+        schedStatusEl.textContent = 'Đã lưu lịch & xóa save cũ! Bấm NEW GAME để áp dụng.';
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        schedStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('btn-rand-sched').addEventListener('click', async () => {
+      try {
+        schedStatusEl.textContent = 'Đang xáo trộn...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        if (schedData.length === 0) schedData = await window.SwfModder.getSchedule(bytes);
+        const perm = Array.from({ length: 20 }, (_, i) => i + 1);
+        for (let i = perm.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [perm[i], perm[j]] = [perm[j], perm[i]];
+        }
+        const edits = schedData.map(d => ({
+          strIdx: d.strIdx,
+          date: d.date,
+          matches: d.matches.map(m => ({ home: perm[m.home - 1], away: perm[m.away - 1] }))
+        }));
+        currentSwfBytes = await window.SwfModder.saveSchedule(bytes, edits);
+        schedData = await window.SwfModder.getSchedule(currentSwfBytes);
+        renderSchedDay(Number(document.getElementById('s-day').value) || 0);
+        clearGameSave();
+        schedStatusEl.textContent = 'Đã xáo trộn & xóa save cũ! Bấm NEW GAME để áp dụng.';
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        schedStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('btn-bulk-year').addEventListener('click', async () => {
+      try {
+        const y = Number(document.getElementById('s-bulk-year').value);
+        if (!y || y < 1900 || y > 2999) return;
+        schedStatusEl.textContent = 'Đang đổi năm...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        currentSwfBytes = await window.SwfModder.bulkShiftScheduleYear(bytes, y);
+        schedData = await window.SwfModder.getSchedule(currentSwfBytes);
+        refreshSchedDayList();
+        clearGameSave();
+        schedStatusEl.textContent = `Đã đổi toàn bộ lịch sang mùa ${y}/${y + 1}!`;
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        schedStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('s-bulk-year').value = String(new Date().getFullYear());
+
+    const COLOR_HEX = {
+      red: '#dc2626', blue: '#2563eb', skyblue: '#38bdf8', darkblue: '#1e3a8a',
+      white: '#f8fafc', yellow: '#facc15', green: '#16a34a', black: '#18181b',
+      orange: '#ea580c', claret: '#7f1d1d'
+    };
+
+    function generateTeamBadgeJpeg(team) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const hex1 = COLOR_HEX[team.c1] || '#2563eb';
+      const hex2 = COLOR_HEX[team.c2] || '#f8fafc';
+      g.fillStyle = hex1;
+      g.fillRect(0, 0, 64, 64);
+      // Pattern stripe/halves/hoops
+      g.fillStyle = hex2;
+      if (team.pattern === 'halves') g.fillRect(32, 0, 32, 64);
+      else if (team.pattern === 'stripe') { g.fillRect(12, 0, 12, 64); g.fillRect(40, 0, 12, 64); }
+      else if (team.pattern === 'hoops') { g.fillRect(0, 14, 64, 12); g.fillRect(0, 40, 64, 12); }
+      else { g.fillRect(0, 48, 64, 16); }
+      // Border
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 4;
+      g.strokeRect(2, 2, 60, 60);
+      // Team initials badge
+      const abbr = team.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
+      g.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      g.fillRect(6, 18, 52, 26);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 18px Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(abbr, 32, 32);
+      return c.toDataURL('image/jpeg', 0.92);
+    }
+
+    document.getElementById('btn-apply-league').addEventListener('click', async () => {
+      const ls = document.getElementById('lang-status');
+      const preset = document.getElementById('league-preset').value;
+      try {
+        ls.textContent = 'Đang chuyển giải & tạo avatar 20 đội...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        const realYear = new Date().getFullYear();
+        let nextBytes = await window.SwfModder.applyLeaguePreset(bytes, preset, realYear);
+        const presetTeams = window.SwfModder.getPresetTeams(preset);
+        const heads = await Promise.all(presetTeams.map(t => loadTeamPortraitHead(t)));
+        nextBytes = await window.SwfModder.replaceAllTeamHeads(nextBytes, heads);
+        currentSwfBytes = nextBytes;
+        clearGameSave();
+        if (teamsData.length > 0) await fetchTeams();
+        if (schedData.length > 0) {
+          schedData = await window.SwfModder.getSchedule(currentSwfBytes);
+          refreshSchedDayList();
+        }
+        ls.textContent = `Đã đổi sang giải ${preset.toUpperCase()} (${realYear}/${realYear + 1}) kèm avatar 20 đội! Bấm NEW GAME để chơi.`;
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        ls.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('btn-bulk-team').addEventListener('click', async () => {
+      try {
+        const lines = document.getElementById('t-bulk').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const entries = lines.map(line => {
+          const [k, v] = line.split('=').map(s => s.trim());
+          if (!k || !v) return null;
+          return /^\d+$/.test(k) ? { index: Number(k) - 1, newName: v } : { oldName: k, newName: v };
+        }).filter(Boolean);
+        if (entries.length === 0) return;
+        statusEl.textContent = 'Đang đổi hàng loạt...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        currentSwfBytes = await window.SwfModder.bulkRenameTeams(bytes, entries);
+        await fetchTeams();
+        statusEl.textContent = `Đã đổi ${entries.length} đội!`;
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        statusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    async function fileToRgba64(file) {
+      const img = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx2d = canvas.getContext('2d');
+      ctx2d.clearRect(0, 0, 64, 64);
+      ctx2d.drawImage(img, 0, 0, 64, 64);
+      return { rgba: ctx2d.getImageData(0, 0, 64, 64).data };
+    }
+
+    const PORTRAIT_ALIASES = {
+      'dortmund': 'borussia_dortmund',
+      'leverkusen': 'bayer_leverkusen',
+      'alaves': 'alaves',
+      'ca_ha_noi': 'cong_an_ha_noi',
+      'viettel': 'the_cong_viettel',
+      'hagl': 'hoang_anh_gia_lai',
+      'ha_tinh': 'hong_linh_ha_tinh',
+      'slna': 'song_lam_nghe_an',
+      'thanh_hoa': 'dong_a_thanh_hoa',
+      'tp_hcm': 'tp_ho_chi_minh',
+      'ninh_binh': 'ninh_binh_fc'
+    };
+
+    async function loadTeamPortraitHead(team) {
+      const rawSlug = team.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+      const slug = PORTRAIT_ALIASES[rawSlug] || rawSlug;
+      try {
+        const res = await fetch(`portraits/${slug}.png`);
+        if (!res.ok) return generateTeamBadgeJpeg(team);
+        const blob = await res.blob();
+        return await fileToRgba64(blob);
+      } catch {
+        return generateTeamBadgeJpeg(team);
+      }
+    }
+
+    document.getElementById('btn-save-team').addEventListener('click', async () => {
+      const idx = Number(slotSel.value);
+      const payload = {
+        index: idx,
+        name: document.getElementById('t-name').value,
+        skill: Number(document.getElementById('t-skill').value),
+        pattern: document.getElementById('t-pattern').value,
+        c1: document.getElementById('t-c1').value,
+        c2: document.getElementById('t-c2').value,
+        chant: document.getElementById('t-chant').value
+      };
+      try {
+        statusEl.textContent = 'Đang mod đội...';
+        let bytes = await ensureSwfBytes(modeSel.value);
+        bytes = await window.SwfModder.saveTeamEdit(bytes, payload);
+
+        const headFile = document.getElementById('t-head-file').files[0];
+        if (headFile) {
+          statusEl.textContent = 'Đang nhúng ảnh mặt / cờ đội...';
+          const head = await fileToRgba64(headFile);
+          bytes = await window.SwfModder.replaceTeamHead(bytes, idx, head);
+        }
+
+        currentSwfBytes = bytes;
+        statusEl.textContent = 'Đã áp dụng!';
+        await fetchTeams();
+        slotSel.value = String(idx);
+        fillTeamForm(idx);
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        statusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    async function applyMods(matchTime, botFrozen) {
+      try {
+        modStatusEl.textContent = 'Đang áp dụng...';
+        const bytes = await ensureSwfBytes(modeSel.value);
+        currentSwfBytes = await window.SwfModder.saveMods(bytes, { matchTime, botFrozen });
+        modStatusEl.textContent = 'Đã áp dụng!';
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        modStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    }
+
+    document.getElementById('btn-save-mods').addEventListener('click', () => {
+      applyMods(Number(document.getElementById('m-time').value), document.getElementById('m-bot').value === 'true');
+    });
+
+    document.getElementById('btn-ezwin').addEventListener('click', async () => {
+      await applyMods(2, true);
+      setAutoplay(true);
+    });
+
+    document.getElementById('btn-jump-round').addEventListener('click', async () => {
+      try {
+        const r = Number(document.getElementById('m-round').value);
+        if (!r || r < 1 || r > 61) {
+          modStatusEl.textContent = 'Vòng phải từ 1 đến 61.';
+          return;
+        }
+        if (!player) {
+          modStatusEl.textContent = 'Game chưa load. Đợi Ruffle xong rồi thử lại.';
+          return;
+        }
+        const bytes = currentSwfBytes || await ensureSwfBytes(modeSel.value);
+        // Copy: Ruffle may detach/transfer the ArrayBuffer on load
+        const swfCopy = bytes.slice();
+        setAutoplay(false);
+        modStatusEl.textContent = 'Đang ghi save & reload...';
+
+        // Avoid player.remove() — it panics Ruffle WASM. Beat SharedObject flush by:
+        // patch → load (flush may overwrite) → re-patch → load again (reads patched save).
+        let info = window.SwfModder.jumpToRound(r);
+        await Promise.resolve(player.load({ data: swfCopy.slice() }));
+        await new Promise((res) => setTimeout(res, 80));
+        info = window.SwfModder.jumpToRound(r);
+        await Promise.resolve(player.load({ data: swfCopy.slice() }));
+
+        modStatusEl.textContent = `Đã nhảy ngày ${info.oldRound} → ${info.newRound}. Bấm CHOI TIEP (CONTINUE) — đừng NEW GAME.`;
+      } catch (err) {
+        modStatusEl.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    document.getElementById('lang-sel').addEventListener('change', async (e) => {
+      const ls = document.getElementById('lang-status');
+      ls.textContent = 'Đang dịch...';
+      try {
+        const bytes = await ensureSwfBytes(modeSel.value);
+        currentSwfBytes = await window.SwfModder.applyLanguage(bytes, e.target.value);
+        ls.textContent = 'Đã áp dụng!';
+        player.load({ data: currentSwfBytes });
+      } catch (err) {
+        ls.textContent = 'Lỗi: ' + err.message;
+      }
+    });
+
+    modeSel.addEventListener('change', () => loadGame(modeSel.value));
+    document.getElementById('btn-reload').addEventListener('click', () => loadGame(modeSel.value));
+    document.getElementById('btn-fs').addEventListener('click', () => {
+      if (player?.enterFullscreen) player.enterFullscreen();
+      else wrap.requestFullscreen?.();
+    });
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      muted = !muted;
+      if (player) player.volume = muted ? 0 : 1;
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      for (const k of Object.keys(localStorage)) {
+        if (k.includes('kChampSportsHeadsSoccer4') || k.startsWith('ruffle')) {
+          localStorage.removeItem(k);
+        }
+      }
+      loadGame(modeSel.value);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => loadGame(modeSel.value));
+  </script>
+</body>
+</html>
